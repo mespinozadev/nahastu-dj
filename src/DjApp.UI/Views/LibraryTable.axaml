@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DjApp.UI.ViewModels"
+             xmlns:c="using:DjApp.UI.Controls"
              x:Class="DjApp.UI.Views.LibraryTable"
              x:DataType="vm:LibraryViewModel">
   <!-- Biblioteca en tabla (vista A): búsqueda, columnas que ordenan al pulsarlas y el cursor del encoder. -->
@@ -22,7 +23,8 @@
       <ListBox Name="List" Grid.Row="2" Classes="tracks" ItemsSource="{Binding Rows}" SelectedIndex="{Binding SelectedIndex}">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:TrackRowViewModel">
-            <Grid Classes="row" Classes.played="{Binding WasPlayed}" ColumnDefinitions="3*,2*,64,60,120,70" Height="32" Margin="12,0">
+            <Grid Classes="row" Classes.played="{Binding WasPlayed}" ColumnDefinitions="3*,2*,64,60,120,70" Height="32" Margin="12,0"
+                  Background="Transparent" c:TrackDragDrop.Path="{Binding Path}">
               <TextBlock Text="{Binding Title}" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
               <TextBlock Grid.Column="1" Classes="soft" Text="{Binding Artist}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
               <TextBlock Grid.Column="2" Classes="mono" Text="{Binding Bpm}" VerticalAlignment="Center" HorizontalAlignment="Right" />

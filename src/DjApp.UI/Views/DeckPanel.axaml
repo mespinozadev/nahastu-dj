@@ -3,7 +3,8 @@
              xmlns:vm="using:DjApp.UI.ViewModels"
              xmlns:c="using:DjApp.UI.Controls"
              x:Class="DjApp.UI.Views.DeckPanel"
-             x:DataType="vm:DeckViewModel">
+             x:DataType="vm:DeckViewModel"
+             c:TrackDragDrop.IsDeckTarget="True">
   <!-- Deck de la vista A: título, BPM, onda completa, tiempos, botones y pads. -->
   <UserControl.Styles>
     <Style Selector="Border#Root.ending">

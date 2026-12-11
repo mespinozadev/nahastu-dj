@@ -67,7 +67,8 @@
           <ListBox Name="List" Classes="tracks cards" ItemsSource="{Binding Library.Rows}" SelectedIndex="{Binding Library.SelectedIndex}">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:TrackRowViewModel">
-                <Grid Classes="row" Classes.played="{Binding WasPlayed}" ColumnDefinitions="*,Auto,Auto" Margin="12,9" ColumnSpacing="12">
+                <Grid Classes="row" Classes.played="{Binding WasPlayed}" ColumnDefinitions="*,Auto,Auto" Margin="12,9" ColumnSpacing="12"
+                      Background="Transparent" c:TrackDragDrop.Path="{Binding Path}">
                   <StackPanel VerticalAlignment="Center">
                     <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                     <TextBlock Classes="muted" Text="{Binding Subtitle}" FontSize="13" TextTrimming="CharacterEllipsis" />

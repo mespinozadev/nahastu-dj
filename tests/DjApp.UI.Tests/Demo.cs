@@ -31,8 +31,10 @@ internal sealed class Demo : IDisposable
     {
         public Task<AudioTrack> DecodeAsync(string path, int sampleRate, CancellationToken ct = default)
         {
-            var song = Songs.First(s => path.EndsWith(s.File, StringComparison.Ordinal));
-            return Task.FromResult(Synth(path, song.Title, song.Bpm, song.Seconds, sampleRate));
+            var song = Songs.FirstOrDefault(s => path.EndsWith(s.File, StringComparison.Ordinal));
+            return song.File is null
+                ? Task.FromResult(Synth(path, System.IO.Path.GetFileNameWithoutExtension(path), 100, 30, sampleRate)) // archivo de fuera
+                : Task.FromResult(Synth(path, song.Title, song.Bpm, song.Seconds, sampleRate));
         }
     }
 

@@ -14,6 +14,9 @@ namespace DjApp.UI.Tests;
 
 public static class TestApp
 {
+    /// <summary>Una sola sesión de Avalonia para todo el proceso de pruebas.</summary>
+    public static HeadlessUnitTestSession Session { get; } = HeadlessUnitTestSession.StartNew(typeof(TestApp));
+
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<NahastuApp>()
         .UseSkia()
         .UseHarfBuzz()
@@ -27,7 +30,7 @@ public static class TestApp
 /// </summary>
 public class ViewRenderTests
 {
-    private static readonly HeadlessUnitTestSession Session = HeadlessUnitTestSession.StartNew(typeof(TestApp));
+    private static HeadlessUnitTestSession Session => TestApp.Session;
 
     private static async Task<(Demo Demo, MainViewModel Vm)> Live()
     {

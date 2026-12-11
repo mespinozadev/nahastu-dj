@@ -72,6 +72,11 @@ de la pantalla hacen lo mismo que los de la mesa. El crossfader de la pantalla s
 y perillas solo muestran dónde está el de la mesa. Las ondas se estiran con el pitch: con los dos decks al mismo BPM
 los beats caen a la misma distancia y el aviso "en fase" dice si están cuadrados (o cuántos ms se adelanta A).
 
+**Arrastrar y soltar**: arrastra una pista de la biblioteca (o una tarjeta de sugerencias de la vista C) sobre un
+deck para cargarla, en las tres vistas. También vale un archivo de audio arrastrado desde el Explorador de Windows:
+se añade a la biblioteca con sus etiquetas. El deck se ilumina al pasar por encima; si está sonando se pone en rojo
+y no carga nada, como LOAD.
+
 En la ventana valen las mismas teclas que en la consola (`↑↓`, `←/→`, `1/2`, `Q/W`, `K/L`, `/`, `Tab`, `S`, `+`,
 `Supr`). Para buscar, `/` o `Ctrl+F`; `Esc` quita la búsqueda.
 

@@ -4,6 +4,7 @@ using Avalonia.Media.Immutable;
 using DjApp.Core.Audio;
 using DjApp.Core.Controls;
 using DjApp.Core.Engine;
+using DjApp.Core.Library;
 
 namespace DjApp.UI.ViewModels;
 
@@ -73,7 +74,7 @@ public sealed class DeckViewModel : ObservableObject
     private string _artist = "";
     public string Artist { get => _artist; private set => Set(ref _artist, value); }
 
-    private string _subtitle = "Elige una pista y pulsa LOAD";
+    private string _subtitle = "Arrastra una pista aquí o elígela y pulsa LOAD";
     /// <summary>"Artista · Género".</summary>
     public string Subtitle { get => _subtitle; private set => Set(ref _subtitle, value); }
 
@@ -203,7 +204,7 @@ public sealed class DeckViewModel : ObservableObject
         Artist = info?.Artist ?? "";
         Genre = info?.Genre ?? "";
         Subtitle = track is null
-            ? "Elige una pista y pulsa LOAD"
+            ? "Arrastra una pista aquí o elígela y pulsa LOAD"
             : string.Join(" · ", new[] { info?.Artist, info?.Genre }.Where(x => !string.IsNullOrWhiteSpace(x)));
 
         var key = _engine.KeyOf(Id);
@@ -270,6 +271,21 @@ public sealed class DeckViewModel : ObservableObject
 
     /// <summary>Espera a que termine la onda (para pruebas).</summary>
     public Task WaveformReady => _waveformTask ?? Task.CompletedTask;
+
+    /// <summary>
+    /// Suelta pistas sobre el deck (desde la biblioteca o desde el Explorador): carga la primera de audio.
+    /// Devuelve si se cargó.
+    /// </summary>
+    public Task<bool> DropAsync(IEnumerable<string> paths)
+    {
+        var list = paths.Where(p => !string.IsNullOrWhiteSpace(p)).ToList();
+        if (list.Count == 0) return Task.FromResult(false);
+        var path = list.FirstOrDefault(TrackLibrary.IsAudioFile) ?? list[0];
+        return _engine.LoadFileAsync(Id, path);
+    }
+
+    /// <summary>¿Se puede soltar aquí ahora? (un deck que suena no se pisa).</summary>
+    public bool AcceptsDrop => !_deck.IsPlaying;
 
     private void Press(string control) => _engine.Handle(ControlEvent.Button($"deck.{Id}.{control}", true));
     private void Release(string control) => _engine.Handle(ControlEvent.Button($"deck.{Id}.{control}", false));

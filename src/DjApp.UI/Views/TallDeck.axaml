@@ -4,7 +4,8 @@
              xmlns:c="using:DjApp.UI.Controls"
              xmlns:v="using:DjApp.UI.Views"
              x:Class="DjApp.UI.Views.TallDeck"
-             x:DataType="vm:DeckViewModel">
+             x:DataType="vm:DeckViewModel"
+             c:TrackDragDrop.IsDeckTarget="True">
   <!-- Deck de la vista B: datos en casillas grandes y botones abajo, a mano para pinchar. -->
   <UserControl.Styles>
     <Style Selector="Border#Root.ending">

@@ -185,4 +185,13 @@
   <Style Selector="Button.suggestion.best">
     <Setter Property="BorderBrush" Value="#6EF0B0" />
   </Style>
+
+  <!-- Arrastrar una pista sobre un deck: se ilumina si se puede soltar, en rojo si está sonando -->
+  <Style Selector="UserControl.dropping Border#Root">
+    <Setter Property="BorderBrush" Value="White" />
+    <Setter Property="Background" Value="#1C2733" />
+  </Style>
+  <Style Selector="UserControl.refusing Border#Root">
+    <Setter Property="BorderBrush" Value="{StaticResource Danger}" />
+  </Style>
 </Styles>

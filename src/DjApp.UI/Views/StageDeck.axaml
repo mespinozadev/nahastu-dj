@@ -3,7 +3,8 @@
              xmlns:vm="using:DjApp.UI.ViewModels"
              xmlns:c="using:DjApp.UI.Controls"
              x:Class="DjApp.UI.Views.StageDeck"
-             x:DataType="vm:DeckViewModel">
+             x:DataType="vm:DeckViewModel"
+             c:TrackDragDrop.IsDeckTarget="True">
   <!-- Deck del modo escenario: BPM y tiempo restante enormes; se pone en rojo cuando la pista se acaba. -->
   <UserControl.Styles>
     <Style Selector="Border#Root.ending">

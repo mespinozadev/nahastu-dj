@@ -131,7 +131,11 @@ internal static class Session
 
             _midi = Own(new WinMmMidiTransport(options.MidiDevice ?? mapping.DeviceMatch));
             var controller = Own(new ControllerService(_midi, mapping));
-            var engine = Own(new DjEngine(mixer, library, new NAudioTrackDecoder(), controller) { MinBpm = options.MinBpm });
+            var engine = Own(new DjEngine(mixer, library, new NAudioTrackDecoder(), controller)
+            {
+                MinBpm = options.MinBpm,
+                TagReader = new TagLibTagReader(), // para los archivos que se arrastran desde el Explorador
+            });
 
             _output.Start(mixer);
             controller.Start();

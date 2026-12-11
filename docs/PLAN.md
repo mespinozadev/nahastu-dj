@@ -121,6 +121,7 @@ Colores comunes: deck A azul, deck B naranja; números en letra monoespaciada.
 - [x] Vista C
 - [x] Selector de vista en vivo (botones A · B · C arriba a la derecha, F1 · F2 · F3, o `--view b`); la app recuerda la
       última en `%LOCALAPPDATA%\Nahastu\interfaz.json`
+- [x] Arrastrar y soltar pistas sobre los decks (desde la biblioteca, las sugerencias o el Explorador de Windows)
 - [ ] Probar las tres pinchando y elegir la principal
 
 Capturas (sesión de prueba, sin la mesa): [A](capturas/fase6-a-cabina.png) · [B](capturas/fase6-b-ondas.png) ·
