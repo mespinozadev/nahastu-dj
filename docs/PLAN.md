@@ -89,6 +89,31 @@ pantalla de consola con los dos decks y la biblioteca.
 - [ ] Medidores de nivel por canal y del master
 - [ ] Tema oscuro y aviso visual al quedar poco tiempo en la pista
 
+### Tres vistas para probar
+
+Se implementan las tres maquetas de la [propuesta de interfaz](https://claude.ai/artifact/Rp9gNuNGiRwCfwsNEyZkZ8)
+y, tras probarlas con la mesa, se decide cuál queda como principal. Las tres comparten piezas y solo cambia
+cómo se colocan, así que añadir una vista cuesta poco.
+
+| Vista | Idea |
+| --- | --- |
+| A · Cabina clásica | Ondas apiladas en horizontal arriba; deck A, mezclador y deck B en el centro; biblioteca abajo |
+| B · Ondas verticales | Ondas en vertical entre los dos decks; biblioteca grande a la derecha, pensada para el encoder |
+| C · Modo escenario | BPM y tiempo restante gigantes, aviso de fin de pista y siguientes pistas compatibles; sin biblioteca completa |
+
+Colores comunes: deck A azul, deck B naranja; números en letra monoespaciada.
+
+- [ ] Piezas compartidas en Avalonia: control de forma de onda (horizontal o vertical), medidores de nivel,
+      crossfader, pads y tabla de biblioteca
+- [ ] ViewModels de deck, mezclador y biblioteca que leen de `DjEngine` y le mandan comandos
+- [ ] Vista A (la primera, para probar con la mesa)
+- [ ] Vista B
+- [ ] Vista C
+- [ ] Selector de vista en vivo (atajo de teclado y ajustes); la app recuerda la última
+- [ ] Probar las tres pinchando y elegir la principal
+
+Las ondas y el BPM dependen de la fase 4; la búsqueda y los filtros de la biblioteca, de la fase 5.
+
 ## Futuro: extras
 
 Para cuando la app con la mesa esté terminada.
