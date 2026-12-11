@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/DjApp.Audio/DjApp.Audio.csproj" />
     <Project Path="src/DjApp.Core/DjApp.Core.csproj" />
+    <Project Path="src/DjApp.Library/DjApp.Library.csproj" />
     <Project Path="src/DjApp.Midi/DjApp.Midi.csproj" />
     <Project Path="src/DjApp.Player/DjApp.Player.csproj" />
   </Folder>

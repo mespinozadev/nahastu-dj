@@ -18,7 +18,7 @@ Leyenda: `[x]` hecho · `[~]` parcial (la nota dice qué falta) · `[ ]` pendien
 | MIDI | NAudio.Midi o DryWetMIDI | winmm.dll directo, sin paquetes (`DjApp.Midi`) |
 | Decodificación | MP3, WAV, FLAC con NAudio / Media Foundation | Igual (`NAudioTrackDecoder`) |
 | Tempo y keylock | SoundTouch | SoundTouch.Net 2.3.2 (port a C#, LGPL) para el keylock; BPM con detector propio (`BeatDetector`) |
-| Biblioteca | SQLite con EF Core | Lista de archivos en memoria (`TrackLibrary`); SQLite en la fase 5 |
+| Biblioteca | SQLite con EF Core | SQLite con Microsoft.Data.Sqlite (sin EF: arranca más rápido y basta con 4 tablas) y etiquetas con TagLib# 2.3 (`DjApp.Library`) |
 
 La mesa habla **MIDI**: solo manda mensajes de control (fader movido, botón pulsado), no audio. La música son
 tus archivos, que lee y reproduce el motor de audio.
@@ -72,11 +72,20 @@ Igualar la velocidad de dos canciones sin que cambie el tono, clave para encaden
 
 Encontrar la siguiente canción en segundos, filtrando por género, BPM o tonalidad.
 
-- [~] Escanear carpetas de música (`--music`): hecho; falta leer etiquetas (título, artista, género) con TagLib#
-- [ ] Guardar BPM, tonalidad, rejilla y cues en SQLite para no recalcularlos (hoy el BPM se calcula en cada carga, unos 0,2 s)
-- [ ] Búsqueda instantánea y filtros por género, BPM y tonalidad
-- [ ] Listas de reproducción (crates) y una cola de "siguientes"
-- [x] Navegar la biblioteca y cargar pistas con el encoder y los botones de la mesa
+- [x] Escanear carpetas de música (`--music`, se puede repetir) y leer etiquetas con TagLib# (título, artista, álbum,
+  género, año, BPM y tonalidad que ya traigan, también los de Serato). El escaneo va en segundo plano y la segunda
+  vez solo abre los archivos nuevos o cambiados
+- [x] Guardar BPM, rejilla, tonalidad, cue y reproducciones en SQLite (`%LOCALAPPDATA%\Nahastu\biblioteca.db`):
+  la segunda carga de una pista no se analiza. Los ajustes de rejilla a mano también se guardan
+- [~] Tonalidad: se lee de las etiquetas o se calcula al cargar (`KeyDetector`, croma + perfiles de Krumhansl) y se
+  muestra en Camelot (8A, 8B…); falta comprobar cuánto acierta con tu música real
+- [x] Búsqueda instantánea y filtros por género, BPM y tonalidad (`/` en el teclado: `bpm:90-100`, `genero:salsa`,
+  `tono:8A+` = compatibles…), sin tildes ni mayúsculas, y orden por título, artista, BPM, tonalidad, género o recientes
+- [x] Listas de reproducción (crates) y una cola de "siguientes", guardadas entre sesiones
+- [x] Vista de sugeridas: pistas que casan en tempo (±8 %, con doble y mitad) y tonalidad con lo que suena; lo ya
+  pinchado en la sesión va al final. Es la base de la lista de "siguientes" del modo escenario de la fase 6
+- [x] Navegar la biblioteca y cargar pistas con el encoder y los botones de la mesa: pulsar el encoder cambia de
+  vista, pulsado + girar salta de 10 en 10, LOAD con el deck sonando manda la pista a "siguientes"
 
 ## Fase 6: interfaz
 
@@ -131,7 +140,7 @@ de audio solo le envían comandos o leen de él. Así la app funciona igual con 
 Party Mix ⇄ DjApp.Midi (controles → app, LEDs → mesa)
                  │
                  ▼
-            DjApp.Core: DjEngine ─ Deck A / Deck B ─ Mixer ─ TrackLibrary
+            DjApp.Core: DjEngine ─ Deck A / Deck B ─ Mixer ─ TrackLibrary ─ DjApp.Library (SQLite, TagLib#)
                  │                                   │
      DjApp.Player (pantalla)              DjApp.Audio (WASAPI) → master y auriculares
                                                      ▲
@@ -140,6 +149,6 @@ Party Mix ⇄ DjApp.Midi (controles → app, LEDs → mesa)
 
 ## Siguiente paso
 
-Probar la fase 4 con la mesa y música real (¿el BPM sale bien en cumbia, salsa y bachata? ¿el keylock suena
-limpio?). Luego fase 5: biblioteca en SQLite con etiquetas y el BPM guardado. Sigue pendiente de las fases 1–3
-confirmar las salidas de la Party Mix y medir la latencia real.
+Probar las fases 4 y 5 con la mesa y música real (¿el BPM y la tonalidad salen bien en cumbia, salsa y bachata?
+¿el keylock suena limpio? ¿el escaneo de toda tu música va rápido?). Luego fase 6: la interfaz. Sigue pendiente de
+las fases 1–3 confirmar las salidas de la Party Mix y medir la latencia real.
