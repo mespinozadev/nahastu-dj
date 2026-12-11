@@ -1,0 +1,73 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DjApp.UI.ViewModels"
+             xmlns:c="using:DjApp.UI.Controls"
+             xmlns:v="using:DjApp.UI.Views"
+             x:Class="DjApp.UI.Views.EscenarioView"
+             x:DataType="vm:MainViewModel">
+  <!-- Vista C · Modo escenario: lo justo para pinchar de pie y de lejos. Sin biblioteca completa. -->
+  <Border Background="Black" CornerRadius="8" Padding="4">
+    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="14">
+      <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
+        <v:StageDeck DataContext="{Binding DeckA}" />
+        <v:StageDeck Grid.Column="1" DataContext="{Binding DeckB}" />
+      </Grid>
+
+      <Border Grid.Row="1" CornerRadius="16" Background="#0A0A0A" BorderBrush="#1F1F1F" BorderThickness="1" Padding="0,12" ClipToBounds="True">
+        <Grid RowDefinitions="*,10,*" MinHeight="120">
+          <c:ScrollingWaveform Waveform="{Binding DeckA.Waveform}" Position="{Binding DeckA.Position}" Rate="{Binding DeckA.Rate}"
+                               Grid="{Binding DeckA.Grid}" CuePoint="{Binding DeckA.CuePoint}" Accent="{StaticResource AccentA}" ShowPlayhead="False" />
+          <c:ScrollingWaveform Grid.Row="2" Waveform="{Binding DeckB.Waveform}" Position="{Binding DeckB.Position}" Rate="{Binding DeckB.Rate}"
+                               Grid="{Binding DeckB.Grid}" CuePoint="{Binding DeckB.CuePoint}" Accent="{StaticResource AccentB}" ShowPlayhead="False" />
+          <Rectangle Grid.RowSpan="3" Width="3" Fill="White" HorizontalAlignment="Center" />
+          <Border Grid.RowSpan="3" CornerRadius="8" Padding="12,4" Background="#0F2A1E" IsVisible="{Binding Mixer.HasPhase}"
+                  HorizontalAlignment="Right" VerticalAlignment="Center" Margin="16,0">
+            <TextBlock Text="{Binding Mixer.Phase}" Foreground="#6EF0B0" FontWeight="Bold" FontSize="13" />
+          </Border>
+        </Grid>
+      </Border>
+
+      <Grid Grid.Row="2" ColumnDefinitions="2*,*" ColumnSpacing="14">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Top" Text="{Binding Library.SuggestionHeader}" Foreground="#A3A3A3" FontSize="13" LetterSpacing="1" Margin="0,0,0,10" />
+          <TextBlock DockPanel.Dock="Bottom" Foreground="#8A8A8A" FontSize="12" Margin="0,8,0,0" VerticalAlignment="Bottom"
+                     Text="Arrástrala al deck libre, o púlsala y LOAD. Sale lo que casa en tempo (±8 %) y tono con lo que suena." />
+          <ItemsControl ItemsSource="{Binding Library.Suggestions}" VerticalAlignment="Top" c:TrackDragDrop.IsSource="True">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:TrackRowViewModel">
+                <Button Classes="suggestion" MinHeight="104" Classes.best="{Binding KeyMatches}" Margin="0,0,10,0"
+                        Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).Library.PickCommand}" CommandParameter="{Binding}">
+                  <StackPanel Spacing="8">
+                    <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Artist}" Foreground="#A3A3A3" FontSize="14" TextTrimming="CharacterEllipsis" />
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                      <TextBlock Classes="mono" Text="{Binding Bpm}" FontSize="22" FontWeight="Bold" />
+                      <TextBlock Classes="mono" Text="{Binding Key}" FontSize="22" FontWeight="Bold" Foreground="#6EF0B0" />
+                    </StackPanel>
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </DockPanel>
+        <Border Grid.Column="1" CornerRadius="14" BorderBrush="#1F1F1F" BorderThickness="1" Background="#0A0A0A" Padding="16">
+          <StackPanel Spacing="14" VerticalAlignment="Center">
+            <Grid ColumnDefinitions="18,*">
+              <TextBlock Text="A" Foreground="#3AA8FF" FontWeight="ExtraBold" />
+              <c:LevelMeter Grid.Column="1" Orientation="Horizontal" Segments="24" Height="16" Value="{Binding DeckA.Level}" />
+            </Grid>
+            <Grid ColumnDefinitions="18,*">
+              <TextBlock Text="B" Foreground="#FF8A3D" FontWeight="ExtraBold" />
+              <c:LevelMeter Grid.Column="1" Orientation="Horizontal" Segments="24" Height="16" Value="{Binding DeckB.Level}" />
+            </Grid>
+            <c:FaderBar Height="34" Value="{Binding Mixer.Crossfader}" />
+            <TextBlock Text="crossfader" Foreground="#A3A3A3" FontSize="12" HorizontalAlignment="Center" />
+          </StackPanel>
+        </Border>
+      </Grid>
+    </Grid>
+  </Border>
+</UserControl>

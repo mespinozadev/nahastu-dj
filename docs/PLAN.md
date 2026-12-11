@@ -89,14 +89,45 @@ Encontrar la siguiente canción en segundos, filtrando por género, BPM o tonali
 
 ## Fase 6: interfaz
 
-Una pantalla clara para pinchar en directo, legible de un vistazo y con la cabina a oscuras. Hoy hay una
-pantalla de consola con los dos decks y la biblioteca.
+Una pantalla clara para pinchar en directo, legible de un vistazo y con la cabina a oscuras. La app con ventana
+es `src/DjApp.App` (sale como `Nahastu.exe`); la de consola (`DjApp.Player`) se queda para diagnóstico.
 
-- [ ] Dos decks con título, artista, BPM, tiempo restante y estado (play, cue, sync)
-- [ ] Forma de onda completa de cada pista y ampliada con desplazamiento en vivo
-- [ ] Formas de onda de ambos decks apiladas para ver si los beats coinciden
-- [ ] Medidores de nivel por canal y del master
-- [ ] Tema oscuro y aviso visual al quedar poco tiempo en la pista
+- [x] Dos decks con título, artista, BPM, tiempo restante y estado (play, cue, sync, keylock, PFL)
+- [x] Forma de onda completa de cada pista y ampliada con desplazamiento en vivo (los graves más brillantes: el bombo)
+- [x] Formas de onda de ambos decks apiladas para ver si los beats coinciden, con aviso "en fase" o cuántos ms se van
+- [x] Medidores de nivel por canal (antes del fader, para ajustar la ganancia) y del master
+- [x] Tema oscuro y aviso visual al quedar poco tiempo en la pista (30 s: borde rojo que parpadea y "TERMINA")
+
+### Tres vistas para probar
+
+Se implementan las tres maquetas de la [propuesta de interfaz](https://claude.ai/artifact/Rp9gNuNGiRwCfwsNEyZkZ8)
+y, tras probarlas con la mesa, se decide cuál queda como principal. Las tres comparten piezas y solo cambia
+cómo se colocan, así que añadir una vista cuesta poco.
+
+| Vista | Idea |
+| --- | --- |
+| A · Cabina clásica | Ondas apiladas en horizontal arriba; deck A, mezclador y deck B en el centro; biblioteca abajo |
+| B · Ondas verticales | Ondas en vertical entre los dos decks; biblioteca grande a la derecha, pensada para el encoder |
+| C · Modo escenario | BPM y tiempo restante gigantes, aviso de fin de pista y siguientes pistas compatibles; sin biblioteca completa |
+
+Colores comunes: deck A azul, deck B naranja; números en letra monoespaciada.
+
+- [x] Piezas compartidas en Avalonia 12: control de forma de onda (horizontal o vertical), vista de la pista entera,
+      medidores de nivel, crossfader (se puede arrastrar), perillas, faders, luces de beat, pads y tabla de biblioteca
+- [x] ViewModels de deck, mezclador y biblioteca que leen de `DjEngine` y le mandan comandos (los botones hacen lo
+      mismo que la mesa, también guardar la rejilla y el cue)
+- [x] Vista A (la primera, para probar con la mesa)
+- [x] Vista B
+- [x] Vista C
+- [x] Selector de vista en vivo (botones A · B · C arriba a la derecha, F1 · F2 · F3, o `--view b`); la app recuerda la
+      última en `%LOCALAPPDATA%\Nahastu\interfaz.json`
+- [x] Arrastrar y soltar pistas sobre los decks (desde la biblioteca, las sugerencias o el Explorador de Windows)
+- [ ] Probar las tres pinchando y elegir la principal
+
+Capturas (sesión de prueba, sin la mesa): [A](capturas/fase6-a-cabina.png) · [B](capturas/fase6-b-ondas.png) ·
+[C](capturas/fase6-c-escenario.png).
+
+Las ondas y el BPM dependen de la fase 4; la búsqueda y los filtros de la biblioteca, de la fase 5.
 
 ## Futuro: extras
 
@@ -142,13 +173,14 @@ Party Mix ⇄ DjApp.Midi (controles → app, LEDs → mesa)
                  ▼
             DjApp.Core: DjEngine ─ Deck A / Deck B ─ Mixer ─ TrackLibrary ─ DjApp.Library (SQLite, TagLib#)
                  │                                   │
-     DjApp.Player (pantalla)              DjApp.Audio (WASAPI) → master y auriculares
+     DjApp.App (ventana, DjApp.UI)        DjApp.Audio (WASAPI) → master y auriculares
+     DjApp.Player (consola)
                                                      ▲
                                            tus archivos MP3/WAV/FLAC
 ```
 
 ## Siguiente paso
 
-Probar las fases 4 y 5 con la mesa y música real (¿el BPM y la tonalidad salen bien en cumbia, salsa y bachata?
-¿el keylock suena limpio? ¿el escaneo de toda tu música va rápido?). Luego fase 6: la interfaz. Sigue pendiente de
-las fases 1–3 confirmar las salidas de la Party Mix y medir la latencia real.
+Probar las tres vistas de la fase 6 pinchando con la mesa y elegir la principal (o mezclar lo mejor de cada una).
+Siguen pendientes: probar las fases 4 y 5 con música real (BPM y tonalidad en cumbia, salsa y bachata, keylock,
+escaneo de toda tu música) y, de las fases 1–3, confirmar las salidas de la Party Mix y medir la latencia real.

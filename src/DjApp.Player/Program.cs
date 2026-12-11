@@ -26,7 +26,7 @@ public static class Program
             return 1;
         }
 
-        var options = Options.Parse(args);
+        var options = AppOptions.Parse(args);
         if (options.ShowHelp)
         {
             Console.WriteLine(Options.Help);
@@ -47,19 +47,7 @@ public static class Program
     }
 }
 
-internal sealed record Options(
-    IReadOnlyList<string> MusicFolders,
-    string? DbPath,
-    string AudioDevice,
-    string? MidiDevice,
-    string? MapPath,
-    double PitchRange,
-    bool InvertPitch,
-    int LatencyMs,
-    bool Keylock,
-    double MinBpm,
-    bool ListDevices,
-    bool ShowHelp)
+internal static class Options
 {
     public const string Help = """
         DjApp — dos decks controlados con la Party Mix, con BPM, sync y keylock
@@ -90,32 +78,6 @@ internal sealed record Options(
 
         Cierra Serato antes: Windows solo deja que un programa use la mesa a la vez.
         """;
-
-    public static Options Parse(string[] args)
-    {
-        string? Value(string name)
-        {
-            var i = Array.IndexOf(args, name);
-            return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
-        }
-
-        var music = args.Select((a, i) => (a, i)).Where(x => x.a == "--music" && x.i + 1 < args.Length).Select(x => args[x.i + 1]).ToList();
-        if (music.Count == 0) music.Add(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic));
-
-        return new Options(
-            music,
-            Value("--db"),
-            Value("--audio") ?? PartyMixDefaults.DeviceMatch,
-            Value("--midi"),
-            Value("--map"),
-            double.TryParse(Value("--pitch-range"), out var range) ? range / 100 : 0.08,
-            args.Contains("--invert-pitch"),
-            int.TryParse(Value("--latency"), out var latency) ? Math.Clamp(latency, 5, 200) : 30,
-            args.Contains("--keylock"),
-            double.TryParse(Value("--bpm-min"), System.Globalization.CultureInfo.InvariantCulture, out var minBpm) ? Math.Clamp(minBpm, 40, 150) : BeatDetector.DefaultMinBpm,
-            args.Contains("--devices"),
-            args.Contains("--help") || args.Contains("-h"));
-    }
 }
 
 [SupportedOSPlatform("windows")]
@@ -132,7 +94,7 @@ internal static class Player
         return 0;
     }
 
-    public static int Run(Options options)
+    public static int Run(AppOptions options)
     {
         var mapping = options.MapPath is { } path && File.Exists(path)
             ? ControllerMapping.Load(path)
@@ -196,61 +158,6 @@ internal static class Player
             Thread.Sleep(2000);
             return null;
         }
-    }
-}
-
-/// <summary>Escanea las carpetas de música en segundo plano mientras ya puedes pinchar con lo que estaba guardado.</summary>
-internal sealed class LibraryScan(TrackLibrary library, IReadOnlyList<string> folders)
-{
-    private readonly CancellationTokenSource _cts = new();
-    private Task? _task;
-
-    public string Status { get; private set; } = "";
-    public bool Running => _task is { IsCompleted: false };
-
-    public void Start() => _task = Task.Run(() =>
-    {
-        var reader = new TagLibTagReader();
-        int files = 0, added = 0, updated = 0, missing = 0;
-        foreach (var folder in folders)
-        {
-            if (!Directory.Exists(folder))
-            {
-                Status = $"No existe la carpeta {folder}";
-                continue;
-            }
-            try
-            {
-                var r = LibraryScanner.Scan(library, folder, reader, new SyncProgress(p => Status = $"escaneando {p.Seen}/{p.Total}…"), _cts.Token);
-                files += r.Files;
-                added += r.Added;
-                updated += r.Updated;
-                missing += r.Missing;
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-            catch (Exception ex)
-            {
-                Status = $"error al escanear {folder}: {ex.Message}";
-                return;
-            }
-        }
-        Status = added + updated + missing == 0 ? "al día" :
-            $"{added} nuevas · {updated} actualizadas" + (missing > 0 ? $" · {missing} ya no están" : "");
-    });
-
-    public void Stop()
-    {
-        _cts.Cancel();
-        try { _task?.Wait(TimeSpan.FromSeconds(2)); } catch (AggregateException) { }
-    }
-
-    /// <summary>Progress que avisa en el mismo hilo (Progress&lt;T&gt; usaría el pool sin necesidad).</summary>
-    private sealed class SyncProgress(Action<ScanProgress> report) : IProgress<ScanProgress>
-    {
-        public void Report(ScanProgress value) => report(value);
     }
 }
 

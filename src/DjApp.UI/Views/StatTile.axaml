@@ -1,0 +1,13 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="DjApp.UI.Views.StatTile"
+             x:Name="Self">
+  <!-- Casilla con un dato grande (BPM, tono, tiempo, pitch) para la vista B. -->
+  <Border Background="{StaticResource Bg}" CornerRadius="10" Padding="10,8">
+    <StackPanel>
+      <TextBlock Classes="label" Text="{Binding #Self.Label}" />
+      <TextBlock Classes="mono" Text="{Binding #Self.Value}" FontSize="{Binding #Self.ValueSize}" FontWeight="Bold"
+                 Foreground="{Binding #Self.ValueBrush}" TextTrimming="CharacterEllipsis" />
+    </StackPanel>
+  </Border>
+</UserControl>

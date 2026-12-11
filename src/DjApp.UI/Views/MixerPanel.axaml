@@ -1,0 +1,66 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DjApp.UI.ViewModels"
+             xmlns:c="using:DjApp.UI.Controls"
+             x:Class="DjApp.UI.Views.MixerPanel"
+             x:DataType="vm:MainViewModel">
+  <!-- Mezclador de la vista A: EQ, volumen y nivel por canal, PFL, cascos y crossfader. -->
+  <UserControl.Styles>
+    <Style Selector="c|Knob">
+      <Setter Property="Width" Value="34" />
+      <Setter Property="Height" Value="34" />
+    </Style>
+  </UserControl.Styles>
+  <Border Classes="panel" Padding="14">
+    <Grid RowDefinitions="*,Auto,Auto">
+      <Grid ColumnDefinitions="*,Auto,*">
+        <StackPanel Classes="deckA" Spacing="6" HorizontalAlignment="Center">
+          <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="8" HorizontalAlignment="Center">
+            <StackPanel Spacing="3">
+              <TextBlock Classes="label" Text="AGUDOS" FontSize="9" HorizontalAlignment="Center" />
+              <c:Knob Value="{Binding DeckA.Treble}" Accent="{StaticResource AccentA}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Spacing="3">
+              <TextBlock Classes="label" Text="GRAVES" FontSize="9" HorizontalAlignment="Center" />
+              <c:Knob Value="{Binding DeckA.Bass}" Accent="{StaticResource AccentA}" />
+            </StackPanel>
+          </Grid>
+          <StackPanel Orientation="Horizontal" Spacing="8" Height="96" HorizontalAlignment="Center" Margin="0,4">
+            <c:ChannelFader Width="22" Value="{Binding DeckA.Volume}" />
+            <c:LevelMeter Width="7" Segments="14" Value="{Binding DeckA.Level}" />
+          </StackPanel>
+          <Button Classes="small" Classes.on="{Binding DeckA.Pfl}" Content="PFL" Width="52" Command="{Binding DeckA.PflCommand}"
+                  ToolTip.Tip="Mandar el deck A a los cascos" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Spacing="4" HorizontalAlignment="Center" Margin="6,0">
+          <TextBlock Classes="label" Text="CUE/MST" HorizontalAlignment="Center" />
+          <c:Knob Value="{Binding Mixer.HeadMix}" Bipolar="False" Width="30" Height="30" />
+          <TextBlock Classes="label" Text="CASCOS" HorizontalAlignment="Center" />
+          <c:Knob Value="{Binding Mixer.HeadGain}" Bipolar="False" Width="30" Height="30" />
+          <TextBlock Classes="label" Text="MASTER" HorizontalAlignment="Center" />
+          <c:Knob Value="{Binding Mixer.MasterGain}" Bipolar="False" Width="30" Height="30" />
+        </StackPanel>
+        <StackPanel Grid.Column="2" Classes="deckB" Spacing="6" HorizontalAlignment="Center">
+          <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="8" HorizontalAlignment="Center">
+            <StackPanel Spacing="3">
+              <TextBlock Classes="label" Text="AGUDOS" FontSize="9" HorizontalAlignment="Center" />
+              <c:Knob Value="{Binding DeckB.Treble}" Accent="{StaticResource AccentB}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Spacing="3">
+              <TextBlock Classes="label" Text="GRAVES" FontSize="9" HorizontalAlignment="Center" />
+              <c:Knob Value="{Binding DeckB.Bass}" Accent="{StaticResource AccentB}" />
+            </StackPanel>
+          </Grid>
+          <StackPanel Orientation="Horizontal" Spacing="8" Height="96" HorizontalAlignment="Center" Margin="0,4">
+            <c:LevelMeter Width="7" Segments="14" Value="{Binding DeckB.Level}" />
+            <c:ChannelFader Width="22" Value="{Binding DeckB.Volume}" />
+          </StackPanel>
+          <Button Classes="small" Classes.on="{Binding DeckB.Pfl}" Content="PFL" Width="52" Command="{Binding DeckB.PflCommand}"
+                  ToolTip.Tip="Mandar el deck B a los cascos" />
+        </StackPanel>
+      </Grid>
+      <c:FaderBar Grid.Row="1" Height="26" Margin="0,12,0,0" Value="{Binding Mixer.Crossfader}" />
+      <TextBlock Grid.Row="2" Classes="label" Text="{Binding Mixer.Phase}" HorizontalAlignment="Center" Margin="0,6,0,0" />
+    </Grid>
+  </Border>
+</UserControl>

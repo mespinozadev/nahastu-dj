@@ -1,0 +1,10 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="using:DjApp.UI.Views"
+        x:Class="DjApp.UI.Views.MainWindow"
+        Title="Nahastu"
+        Width="1440" Height="900" MinWidth="1100" MinHeight="680"
+        WindowState="Maximized"
+        Background="{StaticResource Bg}">
+  <v:MainView Name="View" />
+</Window>

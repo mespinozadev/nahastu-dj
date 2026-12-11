@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Interfaz (fase 6) en Avalonia: controles propios (formas de onda, medidores, crossfader, perillas),
+    ViewModels que leen del motor y las tres vistas: A cabina clásica, B ondas verticales, C modo escenario.
+    No depende de Windows, así se puede probar y dibujar sin la mesa.
+  -->
+  <PropertyGroup>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DjApp.Core\DjApp.Core.csproj" />
+  </ItemGroup>
+</Project>

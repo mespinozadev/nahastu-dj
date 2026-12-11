@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Nahastu con ventana (fase 6): la misma mesa, audio y biblioteca que DjApp.Player, con interfaz gráfica. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>Nahastu</AssemblyName>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DjApp.Core\DjApp.Core.csproj" />
+    <ProjectReference Include="..\DjApp.Midi\DjApp.Midi.csproj" />
+    <ProjectReference Include="..\DjApp.Audio\DjApp.Audio.csproj" />
+    <ProjectReference Include="..\DjApp.Library\DjApp.Library.csproj" />
+    <ProjectReference Include="..\DjApp.UI\DjApp.UI.csproj" />
+  </ItemGroup>
+</Project>

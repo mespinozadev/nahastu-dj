@@ -1,0 +1,51 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DjApp.UI.ViewModels"
+             xmlns:c="using:DjApp.UI.Controls"
+             x:Class="DjApp.UI.Views.StageDeck"
+             x:DataType="vm:DeckViewModel"
+             c:TrackDragDrop.IsDeckTarget="True">
+  <!-- Deck del modo escenario: BPM y tiempo restante enormes; se pone en rojo cuando la pista se acaba. -->
+  <UserControl.Styles>
+    <Style Selector="Border#Root.ending">
+      <Setter Property="BorderBrush" Value="#FF4D4F" />
+      <Setter Property="Background" Value="#140606" />
+    </Style>
+    <Style Selector="Border#Root.ending.blink">
+      <Setter Property="Background" Value="#2A0A0B" />
+    </Style>
+    <Style Selector="TextBlock#Left.ending">
+      <Setter Property="Foreground" Value="#FF4D4F" />
+    </Style>
+  </UserControl.Styles>
+  <Border Name="Root" BorderThickness="2" BorderBrush="#262626" Background="#0A0A0A" CornerRadius="16" Padding="22,16"
+          Classes.ending="{Binding IsEnding}" Classes.blink="{Binding EndBlink}">
+    <StackPanel Spacing="6">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+        <TextBlock Text="{Binding Name}" FontSize="22" FontWeight="Bold" Foreground="{Binding Palette.AccentBrush}" VerticalAlignment="Center" />
+        <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="20" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        <Border Grid.Column="2" CornerRadius="6" Padding="10,4" Background="#FF4D4F" IsVisible="{Binding IsEnding}" VerticalAlignment="Center">
+          <TextBlock Text="TERMINA" Foreground="Black" FontWeight="ExtraBold" FontSize="12" />
+        </Border>
+        <Border Grid.Column="3" CornerRadius="6" Padding="10,4" BorderThickness="1" BorderBrush="{Binding Palette.AccentBrush}" VerticalAlignment="Center"
+                IsVisible="{Binding Badges, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <TextBlock Text="{Binding Badges}" Foreground="{Binding Palette.AccentBrush}" FontWeight="ExtraBold" FontSize="12" />
+        </Border>
+      </Grid>
+      <TextBlock Text="{Binding Subtitle}" Foreground="#A3A3A3" FontSize="15" TextTrimming="CharacterEllipsis" />
+      <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="28" Margin="0,4,0,0">
+        <StackPanel VerticalAlignment="Bottom">
+          <TextBlock Classes="mono" Text="{Binding Bpm}" FontSize="92" FontWeight="ExtraBold" Margin="0,-10,0,-6" />
+          <TextBlock Foreground="#A3A3A3" FontSize="13">
+            <Run Text="BPM · pitch " /><Run Text="{Binding Pitch}" /><Run Text=" · " /><Run Text="{Binding Key}" />
+          </TextBlock>
+        </StackPanel>
+        <StackPanel Grid.Column="1" VerticalAlignment="Bottom">
+          <TextBlock Name="Left" Classes="mono" Classes.ending="{Binding IsEnding}" Text="{Binding Remaining}" FontSize="60" FontWeight="Bold" />
+          <TextBlock Foreground="#A3A3A3" FontSize="13" Text="restante" />
+        </StackPanel>
+      </Grid>
+      <c:BeatLights Height="14" Margin="0,8,0,0" Beat="{Binding BeatInBar}" Accent="{Binding Palette.Accent}" />
+    </StackPanel>
+  </Border>
+</UserControl>

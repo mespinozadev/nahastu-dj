@@ -56,6 +56,9 @@ public sealed class DjEngine : IDisposable
     public Mixer Mixer { get; }
     public TrackLibrary Library { get; }
 
+    /// <summary>Lee las etiquetas de los archivos que llegan de fuera de la biblioteca (arrastrados al deck).</summary>
+    public ITagReader? TagReader { get; set; }
+
     /// <summary>BPM más bajo que se muestra; el más alto es el doble (80 → 80-160; una salsa a 180 sale a 90).</summary>
     public double MinBpm { get; set; } = BeatDetector.DefaultMinBpm;
 
@@ -260,6 +263,50 @@ public sealed class DjEngine : IDisposable
         await LoadAsync(deckId, path);
     }
 
+    /// <summary>
+    /// Carga un archivo soltado sobre el deck (arrastrado desde la biblioteca o desde el Explorador). Si viene de
+    /// fuera de la biblioteca, se añade con sus etiquetas para que su BPM, tonalidad y cue también se guarden.
+    /// Como con LOAD, un deck que está sonando no se pisa.
+    /// </summary>
+    public async Task<bool> LoadFileAsync(string deckId, string path)
+    {
+        if (!TrackLibrary.IsAudioFile(path))
+        {
+            Notify($"«{Path.GetFileName(path)}» no es un archivo de audio (MP3, WAV, FLAC, M4A…).");
+            return false;
+        }
+        var deck = DeckFor(deckId);
+        if (deck.IsPlaying)
+        {
+            Notify($"Deck {deck.Name} está sonando: páralo antes de soltar otra pista.");
+            return false;
+        }
+        if (Library.Find(path) is null)
+        {
+            TrackTags? tags = null;
+            if (TagReader is { } reader)
+            {
+                try
+                {
+                    tags = reader.Read(path);
+                }
+                catch (Exception)
+                {
+                    // sin etiquetas: el título sale del nombre del archivo
+                }
+            }
+            var file = new FileInfo(path);
+            Library.Update(path, t =>
+            {
+                var added = file.Exists ? t with { FileSize = file.Length, Modified = file.LastWriteTimeUtc } : t;
+                return tags is null ? added : added.WithTags(tags);
+            });
+        }
+        Library.Select(path);
+        await LoadAsync(deckId, path).ConfigureAwait(false);
+        return deck.Track?.Path == path;
+    }
+
     public async Task LoadAsync(string deckId, string path)
     {
         var deck = DeckFor(deckId);
@@ -387,6 +434,9 @@ public sealed class DjEngine : IDisposable
         }
         _controller!.SetLed(id, on);
     }
+
+    /// <summary>Muestra un aviso en pantalla (por ejemplo, algo que se soltó sobre un deck y no se reconoce).</summary>
+    public void Report(string message) => Notify(message);
 
     private void Notify(string message)
     {
