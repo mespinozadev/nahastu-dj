@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Núcleo sin dependencias: mensajes MIDI, catálogo de controles, mapeo y modo aprender. -->
+</Project>

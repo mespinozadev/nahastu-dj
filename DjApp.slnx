@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DjApp.Audio/DjApp.Audio.csproj" />
+    <Project Path="src/DjApp.Core/DjApp.Core.csproj" />
+    <Project Path="src/DjApp.Midi/DjApp.Midi.csproj" />
+    <Project Path="src/DjApp.Player/DjApp.Player.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DjApp.Core.Tests/DjApp.Core.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/DjApp.MidiLab/DjApp.MidiLab.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>DjApp</AssemblyName>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DjApp.Core\DjApp.Core.csproj" />
+    <ProjectReference Include="..\DjApp.Midi\DjApp.Midi.csproj" />
+    <ProjectReference Include="..\DjApp.Audio\DjApp.Audio.csproj" />
+  </ItemGroup>
+</Project>

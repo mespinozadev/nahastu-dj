@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Audio para Windows: decodificación de MP3/WAV/FLAC y salida WASAPI con NAudio. -->
+  <ItemGroup>
+    <PackageReference Include="NAudio" Version="2.2.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DjApp.Core\DjApp.Core.csproj" />
+  </ItemGroup>
+</Project>

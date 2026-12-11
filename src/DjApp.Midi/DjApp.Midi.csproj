@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Capa MIDI para Windows (winmm.dll), sin paquetes externos. -->
+  <ItemGroup>
+    <ProjectReference Include="..\DjApp.Core\DjApp.Core.csproj" />
+  </ItemGroup>
+</Project>
