@@ -1,0 +1,101 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DjApp.UI.ViewModels"
+             xmlns:c="using:DjApp.UI.Controls"
+             xmlns:v="using:DjApp.UI.Views"
+             x:Class="DjApp.UI.Views.OndasView"
+             x:DataType="vm:MainViewModel">
+  <!-- Vista B · Ondas verticales: ondas en vertical entre los decks; biblioteca grande a la derecha, para el encoder. -->
+  <Grid ColumnDefinitions="3*,2*" ColumnSpacing="12">
+    <Grid RowDefinitions="*,Auto" RowSpacing="12">
+      <Grid ColumnDefinitions="*,200,*" ColumnSpacing="12">
+        <v:TallDeck Classes="deckA" DataContext="{Binding DeckA}" />
+        <Border Grid.Column="1" Background="#0F1219" CornerRadius="14" Padding="10" ClipToBounds="True">
+          <Grid ColumnDefinitions="*,6,*">
+            <c:ScrollingWaveform Orientation="Vertical" Anchor="End" PlayheadRatio="0.36" Seconds="10" ShowPlayhead="False"
+                                 Waveform="{Binding DeckA.Waveform}" Position="{Binding DeckA.Position}" Rate="{Binding DeckA.Rate}"
+                                 Grid="{Binding DeckA.Grid}" CuePoint="{Binding DeckA.CuePoint}" Accent="{StaticResource AccentA}" />
+            <c:ScrollingWaveform Grid.Column="2" Orientation="Vertical" Anchor="Start" PlayheadRatio="0.36" Seconds="10" ShowPlayhead="False"
+                                 Waveform="{Binding DeckB.Waveform}" Position="{Binding DeckB.Position}" Rate="{Binding DeckB.Rate}"
+                                 Grid="{Binding DeckB.Grid}" CuePoint="{Binding DeckB.CuePoint}" Accent="{StaticResource AccentB}" />
+            <Canvas Grid.ColumnSpan="3" Name="PlayheadLayer">
+              <Rectangle Name="Playhead" Height="2" Fill="White" />
+            </Canvas>
+            <Border Grid.ColumnSpan="3" Classes="chip" Name="PhaseChip" VerticalAlignment="Top" HorizontalAlignment="Center"
+                    IsVisible="{Binding Mixer.HasPhase}" Background="#13261E">
+              <TextBlock Text="{Binding Mixer.Phase}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource GoodText}" />
+            </Border>
+          </Grid>
+        </Border>
+        <v:TallDeck Grid.Column="2" Classes="deckB" DataContext="{Binding DeckB}" />
+      </Grid>
+      <Border Grid.Row="1" Background="#12161E" CornerRadius="14" Padding="18,12">
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto" ColumnSpacing="10">
+          <TextBlock Text="A" FontWeight="Bold" Foreground="#3AA8FF" VerticalAlignment="Center" />
+          <c:LevelMeter Grid.Column="1" Orientation="Horizontal" Segments="20" Width="160" Height="14" Value="{Binding DeckA.Level}" />
+          <c:FaderBar Grid.Column="2" Height="30" MinWidth="160" ShowLabels="False" Value="{Binding Mixer.Crossfader}" />
+          <c:LevelMeter Grid.Column="3" Orientation="Horizontal" Segments="20" Width="160" Height="14" Value="{Binding DeckB.Level}"
+                        RenderTransform="scale(-1,1)" />
+          <TextBlock Grid.Column="4" Text="B" FontWeight="Bold" Foreground="#FF8A3D" VerticalAlignment="Center" />
+          <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="6" Margin="8,0,0,0" VerticalAlignment="Center">
+            <Button Classes="small deckA" Classes.on="{Binding DeckA.Pfl}" Content="PFL A" Command="{Binding DeckA.PflCommand}" />
+            <Button Classes="small deckB" Classes.on="{Binding DeckB.Pfl}" Content="PFL B" Command="{Binding DeckB.PflCommand}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+
+    <Border Grid.Column="1" Background="#12161E" CornerRadius="14" Padding="18">
+      <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="12">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="Biblioteca" FontSize="22" FontWeight="Bold" />
+          <TextBlock Grid.Column="1" Classes="label" Text="encoder ↻ para moverte · LOAD para cargar" VerticalAlignment="Center" />
+        </Grid>
+        <TextBox Grid.Row="1" Classes="search" Height="44" FontSize="16" CornerRadius="10" Text="{Binding Library.SearchText}"
+                 PlaceholderText="Buscar…" />
+        <ItemsControl Grid.Row="2" ItemsSource="{Binding Library.Views}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ViewTabViewModel">
+              <Button Classes="tab" Classes.current="{Binding IsCurrent}" Content="{Binding Label}" Command="{Binding Command}" Margin="0,0,6,6" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Panel Grid.Row="3">
+          <ListBox Name="List" Classes="tracks cards" ItemsSource="{Binding Library.Rows}" SelectedIndex="{Binding Library.SelectedIndex}">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:TrackRowViewModel">
+                <Grid Classes="row" Classes.played="{Binding WasPlayed}" ColumnDefinitions="*,Auto,Auto" Margin="12,9" ColumnSpacing="12">
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="muted" Text="{Binding Subtitle}" FontSize="13" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="1" Classes="mono" Text="{Binding Bpm}" FontSize="18" FontWeight="Bold" Width="64"
+                             TextAlignment="Right" VerticalAlignment="Center" />
+                  <Border Grid.Column="2" Classes="keychip" Classes.match="{Binding KeyMatches}" Width="48" Padding="0,4" VerticalAlignment="Center">
+                    <TextBlock Classes="mono" Text="{Binding Key}" FontWeight="Bold" HorizontalAlignment="Center" />
+                  </Border>
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <TextBlock Classes="muted" Text="{Binding Library.EmptyText}" IsVisible="{Binding Library.IsEmpty}" TextWrapping="Wrap" />
+        </Panel>
+        <Border Grid.Row="4" BorderBrush="#222936" BorderThickness="0,1,0,0" Padding="0,12,0,0">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="label" Text="{Binding Library.QueueHeader}" Margin="0,0,0,4" />
+            <ItemsControl ItemsSource="{Binding Library.Queue}" MaxHeight="96">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

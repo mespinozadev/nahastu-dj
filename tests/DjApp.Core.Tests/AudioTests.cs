@@ -416,3 +416,60 @@ public class DjEngineTests
         Assert.True(e.Mixer.DeckB.Pfl);
     }
 }
+
+public class WaveformTests
+{
+    [Fact]
+    public void Peaks_and_lows_per_bin()
+    {
+        // 1 s de silencio, 1 s de agudo (2 kHz) y 1 s de grave (50 Hz), a 8 kHz.
+        const int rate = 8000;
+        var s = new float[rate * 3 * 2];
+        for (var i = 0; i < rate; i++)
+        {
+            var hi = (float)(0.8 * Math.Sin(2 * Math.PI * 2000 * i / rate));
+            var lo = (float)(0.8 * Math.Sin(2 * Math.PI * 50 * i / rate));
+            s[(rate + i) * 2] = s[(rate + i) * 2 + 1] = hi;
+            s[(2 * rate + i) * 2] = s[(2 * rate + i) * 2 + 1] = lo;
+        }
+        var w = Waveform.From(new AudioTrack("t", "t.wav", s, rate), binsPerSecond: 100);
+
+        Assert.Equal(300, w.Count);
+        Assert.Equal(100, w.BinsPerSecond);
+        Assert.Equal(0, w.Peaks[50]);
+        Assert.Equal(0.8, w.Peaks[150], 2);
+        Assert.True(w.Lows[150] < 0.05, $"agudo en graves: {w.Lows[150]}");
+        Assert.True(w.Lows[250] > 0.6, $"grave en graves: {w.Lows[250]}");
+        Assert.Equal(150, w.BinAt(1.5));
+
+        var (peaks, lows) = w.Overview(3);
+        Assert.Equal([0f, 0.8f, 0.8f], peaks.Select(p => (float)Math.Round(p, 2)));
+        Assert.True(lows[2] > lows[1]);
+    }
+
+    [Fact]
+    public void Empty_track_gives_empty_overview()
+    {
+        Assert.Empty(Waveform.Empty.Overview(10).Peaks);
+    }
+}
+
+public class MixerMeterTests
+{
+    [Fact]
+    public void Peaks_are_taken_pre_fader_per_channel_and_post_mix_on_master()
+    {
+        var mixer = new Mixer(TestAudio.Rate);
+        mixer.DeckA.Load(TestAudio.Constant(1000, 0.5f));
+        mixer.DeckA.PlayPause();
+        mixer.DeckA.Volume = 0.5; // el fader baja el master, no el medidor del canal
+        var buf = new float[100 * 2];
+        mixer.Render(buf, 100, 2);
+
+        var p = mixer.TakePeaks();
+        Assert.Equal(0.5f, p.A, 3);
+        Assert.Equal(0f, p.B);
+        Assert.Equal(0.5f * 0.25f * 0.64f, p.Master, 3); // vol 0,5² · master 0,8²
+        Assert.Equal(default, mixer.TakePeaks()); // leer los pone a cero
+    }
+}

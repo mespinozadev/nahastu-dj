@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DjApp.UI.ViewModels"
+             xmlns:v="using:DjApp.UI.Views"
+             x:Class="DjApp.UI.Views.MainView"
+             x:DataType="vm:MainViewModel"
+             Background="{StaticResource Bg}"
+             Foreground="{StaticResource Text}"
+             FontFamily="{StaticResource Sans}"
+             FontSize="13">
+  <!-- Toda la pantalla: cabecera, la vista elegida (A, B o C) y la línea de avisos. -->
+  <Grid RowDefinitions="Auto,*,Auto" Margin="8" RowSpacing="8">
+    <v:HeaderBar />
+    <ContentControl Grid.Row="1" Name="Host" />
+    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="4,0">
+      <TextBlock Text="{Binding Notice}" Foreground="#F5C451" TextTrimming="CharacterEllipsis" />
+      <TextBlock Grid.Column="1" Classes="label" Margin="16,0,0,0"
+                 Text="F1 · F2 · F3 vista  ·  ↑↓ elegir  ·  ←/→ cargar en A/B  ·  1/2 play  ·  Q/W sync  ·  / buscar  ·  Tab lista  ·  S orden  ·  + siguientes" />
+    </Grid>
+  </Grid>
+</UserControl>

@@ -8,6 +8,8 @@ App de DJ propia en .NET 10 que reemplaza a Serato con la Numark Party Mix.
 - **Fase 4**: BPM al cargar, botón Sync y keylock.
 - **Fase 5**: biblioteca con etiquetas, búsqueda, crates, cola de "siguientes", sugerencias, y BPM, tonalidad y cue
   guardados en SQLite.
+- **Fase 6**: interfaz con ventana (Avalonia) y tres vistas para elegir: cabina clásica, ondas verticales y modo
+  escenario.
 
 ## Requisitos
 
@@ -16,6 +18,14 @@ App de DJ propia en .NET 10 que reemplaza a Serato con la Numark Party Mix.
 - **Serato cerrado**: Windows solo deja que un programa use la mesa a la vez
 
 ## Pinchar
+
+Con ventana (fase 6):
+
+```powershell
+dotnet run --project src/DjApp.App -- --music "D:\Musica\Latino"
+```
+
+Sin ventana, en la consola (útil para diagnosticar):
 
 ```powershell
 dotnet run --project src/DjApp.Player -- --music "D:\Musica\Latino"
@@ -47,6 +57,23 @@ de la Party Mix (tomado del mapeo de código abierto de Mixxx).
 El BPM se calcula solo al cargar la pista (unos 0,2 s) y se muestra entre 80 y 160: una salsa a 180 sale a 90.
 Si tu música va en otro rango, cámbialo con `--bpm-min 70` (70-140). Al quitar el sync la velocidad no salta:
 se queda fija hasta que el fader de pitch pasa por ella.
+
+### Interfaz: tres vistas
+
+| Vista | Para qué |
+| --- | --- |
+| **A · Cabina clásica** (F1) | Ondas de los dos decks apiladas arriba para ver si los beats cuadran; deck A, mezclador y deck B; biblioteca en tabla abajo |
+| **B · Ondas verticales** (F2) | Ondas en vertical entre los decks; datos grandes por deck y biblioteca grande a la derecha, cómoda con el encoder |
+| **C · Modo escenario** (F3) | BPM y tiempo restante enormes, aviso rojo cuando quedan 30 s y las tres pistas que mejor casan para seguir |
+
+Cambia de vista con los botones **A · B · C** de arriba a la derecha, con F1 · F2 · F3 o con `V`; la app arranca en
+la última que usaste (o elige con `--view a`, `--view b`, `--view c`). Todo lo de la mesa sigue igual, y los botones
+de la pantalla hacen lo mismo que los de la mesa. El crossfader de la pantalla se puede arrastrar; los demás faders
+y perillas solo muestran dónde está el de la mesa. Las ondas se estiran con el pitch: con los dos decks al mismo BPM
+los beats caen a la misma distancia y el aviso "en fase" dice si están cuadrados (o cuántos ms se adelanta A).
+
+En la ventana valen las mismas teclas que en la consola (`↑↓`, `←/→`, `1/2`, `Q/W`, `K/L`, `/`, `Tab`, `S`, `+`,
+`Supr`). Para buscar, `/` o `Ctrl+F`; `Esc` quita la búsqueda.
 
 ### Biblioteca
 
@@ -82,12 +109,15 @@ en los dos decks, `--devices` lista tarjetas y MIDI. En el teclado: `Q`/`W` sync
 | `src/DjApp.Midi` | Conexión MIDI con Windows (winmm), con reconexión automática |
 | `src/DjApp.Library` | Biblioteca guardada en SQLite y lectura de etiquetas con TagLib# |
 | `src/DjApp.Audio` | Decodificación (MP3, WAV, FLAC…) y salida WASAPI con NAudio; keylock con SoundTouch.Net |
-| `src/DjApp.Player` | La app: pantalla de consola con los dos decks y la biblioteca |
+| `src/DjApp.UI` | Interfaz Avalonia: controles (ondas, medidores, crossfader…), ViewModels y las tres vistas |
+| `src/DjApp.App` | La app con ventana (`Nahastu.exe`): arranca mesa, audio y biblioteca y abre la interfaz |
+| `src/DjApp.Player` | La app de consola con los dos decks y la biblioteca |
 | `tools/DjApp.MidiLab` | Diagnóstico de la mesa: `list`, `monitor`, `leds`, `learn` |
 | `tests/DjApp.Core.Tests` | Pruebas del núcleo (`dotnet test`) |
+| `tests/DjApp.UI.Tests` | Pruebas de los ViewModels y de las tres vistas dibujadas sin pantalla |
 
 ## Siguientes fases
 
-6. Interfaz Avalonia con formas de onda (tres diseños para elegir: cabina clásica, ondas verticales y modo escenario)
+Elegir la vista principal tras probar las tres con la mesa; después, los extras (hot cues, loops, efectos, grabar).
 
 El plan completo, con lo que ya está hecho y lo que falta en cada fase, está en [docs/PLAN.md](docs/PLAN.md).

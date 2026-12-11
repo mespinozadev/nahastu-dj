@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DjApp.UI.ViewModels"
+             xmlns:c="using:DjApp.UI.Controls"
+             x:Class="DjApp.UI.Views.HeaderBar"
+             x:DataType="vm:MainViewModel">
+  <!-- Cabecera común: mesa, audio, master, reloj y selector de vista (F1 · F2 · F3). -->
+  <Border Classes="panel" Padding="12,6">
+    <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto">
+      <TextBlock Classes="logo" Text="nahastu" VerticalAlignment="Center" Margin="0,0,18,0" />
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,0,16,0">
+        <Ellipse Width="8" Height="8" Fill="{StaticResource Good}" IsVisible="{Binding ControllerConnected}" />
+        <Ellipse Width="8" Height="8" Fill="#F5C451" IsVisible="{Binding !ControllerConnected}" />
+        <TextBlock Classes="muted" Text="{Binding Controller}" />
+      </StackPanel>
+      <TextBlock Grid.Column="2" Classes="muted" Text="{Binding Audio}" VerticalAlignment="Center"
+                 TextTrimming="CharacterEllipsis" MaxWidth="360" />
+      <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="16,0">
+        <TextBlock Classes="muted" Text="Master" VerticalAlignment="Center" />
+        <c:LevelMeter Orientation="Horizontal" Segments="16" Width="128" Height="12" Value="{Binding Mixer.MasterLevel}" />
+      </StackPanel>
+      <TextBlock Grid.Column="5" Classes="mono soft" Text="{Binding ClockText}" VerticalAlignment="Center" Margin="0,0,16,0" />
+      <StackPanel Grid.Column="6" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+        <TextBlock Classes="label" Text="VISTA" VerticalAlignment="Center" Margin="0,0,4,0" />
+        <ItemsControl ItemsSource="{Binding Layouts}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:LayoutOption">
+              <Button Classes="layout" Classes.current="{Binding IsCurrent}"
+                      Content="{Binding Letter}" ToolTip.Tip="{Binding Tooltip}"
+                      Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).SetLayoutCommand}"
+                      CommandParameter="{Binding Layout}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Grid>
+  </Border>
+</UserControl>

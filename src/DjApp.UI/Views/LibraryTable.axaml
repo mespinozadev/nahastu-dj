@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DjApp.UI.ViewModels"
+             x:Class="DjApp.UI.Views.LibraryTable"
+             x:DataType="vm:LibraryViewModel">
+  <!-- Biblioteca en tabla (vista A): búsqueda, columnas que ordenan al pulsarlas y el cursor del encoder. -->
+  <Border Classes="panel">
+    <Grid RowDefinitions="Auto,Auto,*">
+      <Grid ColumnDefinitions="*,Auto" Margin="10" >
+        <TextBox Name="Search" Classes="search" Text="{Binding SearchText}"
+                 PlaceholderText="Buscar título, artista, género…   (bpm:90-100 · genero:salsa · tono:8A+)" />
+        <TextBlock Grid.Column="1" Classes="label" Text="{Binding Header}" VerticalAlignment="Center" Margin="12,0,4,0" />
+      </Grid>
+      <Grid Grid.Row="1" ColumnDefinitions="3*,2*,64,60,120,70" Margin="12,0,12,4">
+        <Button Classes="header" Content="TÍTULO" Command="{Binding SortCommand}" CommandParameter="Title" />
+        <Button Grid.Column="1" Classes="header" Content="ARTISTA" Command="{Binding SortCommand}" CommandParameter="Artist" />
+        <Button Grid.Column="2" Classes="header" Content="BPM" Command="{Binding SortCommand}" CommandParameter="Bpm" HorizontalAlignment="Right" />
+        <Button Grid.Column="3" Classes="header" Content="TONO" Command="{Binding SortCommand}" CommandParameter="Key" Margin="8,0,0,0" />
+        <Button Grid.Column="4" Classes="header" Content="GÉNERO" Command="{Binding SortCommand}" CommandParameter="Genre" />
+        <TextBlock Grid.Column="5" Classes="label" Text="DURACIÓN" HorizontalAlignment="Right" />
+      </Grid>
+      <ListBox Name="List" Grid.Row="2" Classes="tracks" ItemsSource="{Binding Rows}" SelectedIndex="{Binding SelectedIndex}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:TrackRowViewModel">
+            <Grid Classes="row" Classes.played="{Binding WasPlayed}" ColumnDefinitions="3*,2*,64,60,120,70" Height="32" Margin="12,0">
+              <TextBlock Text="{Binding Title}" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+              <TextBlock Grid.Column="1" Classes="soft" Text="{Binding Artist}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+              <TextBlock Grid.Column="2" Classes="mono" Text="{Binding Bpm}" VerticalAlignment="Center" HorizontalAlignment="Right" />
+              <Border Grid.Column="3" Classes="keychip" Classes.match="{Binding KeyMatches}" VerticalAlignment="Center" Margin="8,0,0,0">
+                <TextBlock Classes="mono" Text="{Binding Key}" FontSize="12" />
+              </Border>
+              <TextBlock Grid.Column="4" Classes="soft" Text="{Binding Genre}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <TextBlock Grid.Column="5" Classes="mono soft" Text="{Binding Duration}" VerticalAlignment="Center" HorizontalAlignment="Right" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <TextBlock Grid.Row="2" Classes="muted" Text="{Binding EmptyText}" IsVisible="{Binding IsEmpty}" Margin="14" />
+    </Grid>
+  </Border>
+</UserControl>
