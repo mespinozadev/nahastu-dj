@@ -9,11 +9,12 @@ public sealed class Mixer
     private float[] _a = Array.Empty<float>();
     private float[] _b = Array.Empty<float>();
 
-    public Mixer(int sampleRate)
+    /// <param name="stretcherFactory">Crea el keylock de cada deck (recibe la frecuencia); sin él no hay keylock.</param>
+    public Mixer(int sampleRate, Func<int, ITimeStretcher>? stretcherFactory = null)
     {
         SampleRate = sampleRate;
-        DeckA = new Deck("A", sampleRate);
-        DeckB = new Deck("B", sampleRate);
+        DeckA = new Deck("A", sampleRate, stretcherFactory?.Invoke(sampleRate));
+        DeckB = new Deck("B", sampleRate, stretcherFactory?.Invoke(sampleRate));
     }
 
     public int SampleRate { get; }
@@ -46,6 +47,8 @@ public sealed class Mixer
         EnsureCapacity(frames * 2);
         var a = _a.AsSpan(0, frames * 2);
         var b = _b.AsSpan(0, frames * 2);
+        DeckA.SyncTick();
+        DeckB.SyncTick();
         DeckA.Render(a, frames);
         DeckB.Render(b, frames);
 

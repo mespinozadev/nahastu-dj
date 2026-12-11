@@ -10,7 +10,7 @@ using DjApp.Midi.WinMm;
 namespace DjApp.Player;
 
 /// <summary>
-/// Fase 2: pinchar de verdad. Dos decks que suenan, controlados desde la Party Mix.
+/// Pinchar de verdad: dos decks que suenan, controlados desde la Party Mix, con BPM, sync y keylock (fase 4).
 /// La pantalla es de consola por ahora; la interfaz con formas de onda llega en la fase 6.
 /// </summary>
 public static class Program
@@ -53,11 +53,13 @@ internal sealed record Options(
     double PitchRange,
     bool InvertPitch,
     int LatencyMs,
+    bool Keylock,
+    double MinBpm,
     bool ListDevices,
     bool ShowHelp)
 {
     public const string Help = """
-        DjApp — fase 2: dos decks controlados con la Party Mix
+        DjApp — dos decks controlados con la Party Mix, con BPM, sync y keylock
 
           dotnet run --project src/DjApp.Player -- [opciones]
 
@@ -69,7 +71,12 @@ internal sealed record Options(
           --pitch-range 8        Rango del pitch en % (8, 16, 50…)
           --invert-pitch         Invierte el sentido del fader de pitch
           --latency 30           Latencia de audio en ms (más bajo = más rápido, más riesgo de cortes)
+          --keylock              Arranca con el keylock puesto en los dos decks (el pitch no cambia el tono)
+          --bpm-min 80           BPM más bajo que se muestra; el más alto es el doble (80 → 80-160)
           --devices              Lista tarjetas de audio y dispositivos MIDI y sale
+
+        En la mesa: SYNC = sincronizar con el otro deck (otra vez = quitar) · mantener SYNC y girar el jog =
+        mover la rejilla · pad 1 = keylock · pad 2 = BPM ÷2 · pad 3 = BPM ×2 · pad 4 = poner un beat aquí.
 
         Cierra Serato antes: Windows solo deja que un programa use la mesa a la vez.
         """;
@@ -90,6 +97,8 @@ internal sealed record Options(
             double.TryParse(Value("--pitch-range"), out var range) ? range / 100 : 0.08,
             args.Contains("--invert-pitch"),
             int.TryParse(Value("--latency"), out var latency) ? Math.Clamp(latency, 5, 200) : 30,
+            args.Contains("--keylock"),
+            double.TryParse(Value("--bpm-min"), System.Globalization.CultureInfo.InvariantCulture, out var minBpm) ? Math.Clamp(minBpm, 40, 150) : BeatDetector.DefaultMinBpm,
             args.Contains("--devices"),
             args.Contains("--help") || args.Contains("-h"));
     }
@@ -119,16 +128,17 @@ internal static class Player
         var library = TrackLibrary.Scan(options.MusicFolder);
 
         using var output = new WasapiAudioOutput(options.AudioDevice, options.LatencyMs);
-        var mixer = new Mixer(output.SampleRate);
+        var mixer = new Mixer(output.SampleRate, rate => new SoundTouchStretcher(rate));
         foreach (var deck in new[] { mixer.DeckA, mixer.DeckB })
         {
             deck.PitchRange = options.PitchRange;
             deck.InvertPitch = options.InvertPitch;
+            deck.Keylock = options.Keylock;
         }
 
         using var midi = new WinMmMidiTransport(options.MidiDevice ?? mapping.DeviceMatch);
         using var controller = new ControllerService(midi, mapping);
-        using var engine = new DjEngine(mixer, library, new NAudioTrackDecoder(), controller);
+        using var engine = new DjEngine(mixer, library, new NAudioTrackDecoder(), controller) { MinBpm = options.MinBpm };
 
         output.Start(mixer);
         controller.Start();
@@ -170,6 +180,10 @@ internal static class Player
             case ConsoleKey.RightArrow: _ = engine.LoadSelectedAsync("b"); break;
             case ConsoleKey.D1: engine.Handle(ControlEvent.Button("deck.a.play", true)); break;
             case ConsoleKey.D2: engine.Handle(ControlEvent.Button("deck.b.play", true)); break;
+            case ConsoleKey.Q: engine.ToggleSync("a"); break;
+            case ConsoleKey.W: engine.ToggleSync("b"); break;
+            case ConsoleKey.K: engine.ToggleKeylock("a"); break;
+            case ConsoleKey.L: engine.ToggleKeylock("b"); break;
         }
         return true;
     }
@@ -187,7 +201,7 @@ internal sealed class Screen(DjEngine engine, WasapiAudioOutput output, WinMmMid
         void Add(string text, ConsoleColor color = ConsoleColor.Gray) => lines.Add((text, color));
 
         var mesa = midi.ConnectedDeviceName is { } name ? $"conectada ({name})" : $"buscando… {midi.LastError}";
-        Add($"DjApp · fase 2", ConsoleColor.White);
+        Add($"DjApp · fase 4 (BPM, sync, keylock)", ConsoleColor.White);
         Add($"Mesa: {mesa}", midi.ConnectedDeviceName is null ? ConsoleColor.Yellow : ConsoleColor.DarkGreen);
         Add($"Audio: {output.DeviceName} · {output.Channels} canales · {output.SampleRate} Hz" +
             (output.Channels == 4 ? " · auriculares activos" : " · sin salida de auriculares"), ConsoleColor.DarkGray);
@@ -201,6 +215,10 @@ internal sealed class Screen(DjEngine engine, WasapiAudioOutput output, WinMmMid
             Add($"Deck {s.Name}  {state,-10} {s.Title ?? "—"}", s.IsPlaying ? ConsoleColor.Green : ConsoleColor.White);
             var flags = (s.Pfl ? " [AURIS]" : "") + (s.IsScratchMode ? " [SCRATCH]" : "");
             Add($"  {Time(s.Position)} / {Time(s.Duration)}  ·  pitch {s.PitchPercent:+0.0;-0.0;0.0} %  ·  vol {Mixer.KnobToLinear(s.Volume):P0}  ·  cue {Time(s.CuePoint)}{flags}");
+            var bpm = s.IsAnalyzing ? "BPM calculando…" : s.EffectiveBpm is { } eff ? $"BPM {eff:0.0} (pista {s.Bpm:0.00})" : s.Title is null ? "BPM —" : "BPM sin detectar";
+            var tempo = (s.IsSynced ? " [SYNC]" : "") + (s.Keylock ? " [KEYLOCK]" : "") +
+                        (s.PitchHeld ? " [pitch retenido: mueve el fader hasta su sitio]" : "");
+            Add($"  {bpm}  {Beats(s.Beat)}{tempo}", s.IsSynced ? ConsoleColor.Cyan : ConsoleColor.Gray);
             Add($"  {Bar(s.Duration.TotalSeconds > 0 ? s.Position.TotalSeconds / s.Duration.TotalSeconds : 0, Math.Min(60, width - 4))}", ConsoleColor.DarkCyan);
             Add("");
         }
@@ -231,7 +249,8 @@ internal sealed class Screen(DjEngine engine, WasapiAudioOutput output, WinMmMid
         }
         Add("");
         Add(engine.Notice ?? "Gira el encoder para elegir y pulsa LOAD en el deck.", ConsoleColor.Yellow);
-        Add("Teclado: ↑↓ elegir · ← cargar en A · → cargar en B · 1/2 play · Esc salir", ConsoleColor.DarkGray);
+        Add("Teclado: ↑↓ elegir · ← cargar en A · → cargar en B · 1/2 play · Q/W sync A/B · K/L keylock A/B · Esc salir", ConsoleColor.DarkGray);
+        Add("Mesa: SYNC sincroniza · SYNC + jog mueve la rejilla · pads: 1 keylock, 2 BPM÷2, 3 BPM×2, 4 beat aquí", ConsoleColor.DarkGray);
 
         Console.SetCursorPosition(0, 0);
         foreach (var (text, color) in lines)
@@ -249,6 +268,14 @@ internal sealed class Screen(DjEngine engine, WasapiAudioOutput output, WinMmMid
     {
         try { return Math.Max(40, Console.WindowWidth); }
         catch (IOException) { return 100; }
+    }
+
+    /// <summary>Cuatro luces que marcan en qué beat del compás va la pista: sirven para ver si los decks cuadran.</summary>
+    private static string Beats(double? beat)
+    {
+        if (beat is not { } b) return "";
+        var index = (int)(((Math.Floor(b) % 4) + 4) % 4);
+        return string.Concat(Enumerable.Range(0, 4).Select(i => i == index ? "●" : "○"));
     }
 
     private static string Time(TimeSpan t) => $"{(int)t.TotalMinutes}:{t.Seconds:00}";

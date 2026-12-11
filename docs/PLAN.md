@@ -17,7 +17,7 @@ Leyenda: `[x]` hecho · `[~]` parcial (la nota dice qué falta) · `[ ]` pendien
 | Audio | NAudio (WASAPI; ASIO opcional) | NAudio 2.2.1 con WASAPI compartido (`DjApp.Audio`) |
 | MIDI | NAudio.Midi o DryWetMIDI | winmm.dll directo, sin paquetes (`DjApp.Midi`) |
 | Decodificación | MP3, WAV, FLAC con NAudio / Media Foundation | Igual (`NAudioTrackDecoder`) |
-| Tempo y keylock | SoundTouch | Pendiente (fase 4) |
+| Tempo y keylock | SoundTouch | SoundTouch.Net 2.3.2 (port a C#, LGPL) para el keylock; BPM con detector propio (`BeatDetector`) |
 | Biblioteca | SQLite con EF Core | Lista de archivos en memoria (`TrackLibrary`); SQLite en la fase 5 |
 
 La mesa habla **MIDI**: solo manda mensajes de control (fader movido, botón pulsado), no audio. La música son
@@ -29,7 +29,7 @@ La app detecta la Party Mix y entiende cada control. `tools/DjApp.MidiLab` es la
 
 - [x] Listar dispositivos MIDI y conectar automáticamente a la Party Mix
 - [x] Capturar los mensajes de cada control y documentarlos en un mapa (`MidiLab monitor` y `learn`)
-- [~] Mapear play, cue, sync, pads, pitch, volumen, crossfader y jog wheels: todos mapeados; sync y los pads aún no hacen nada
+- [x] Mapear play, cue, sync, pads, pitch, volumen, crossfader y jog wheels: todos mapeados; sync funciona y los pads hacen de keylock y ajuste de rejilla hasta que lleguen los hot cues
 - [x] Enviar mensajes de vuelta para encender los LEDs (play, cue, PFL, scratch)
 - [x] Guardar el mapeo en un JSON editable (`MidiLab learn` + `--map`); el mapa de fábrica va en `PartyMixDefaults`
 - [x] Reconectar si se desenchufa el USB
@@ -63,17 +63,17 @@ tarjeta de 4 canales, hace falta la opción de dos tarjetas.
 Igualar la velocidad de dos canciones sin que cambie el tono, clave para encadenar cumbia, salsa y bachata.
 
 - [x] Fader de pitch con rangos de ±8 %, ±16 % y ±50 % (`--pitch-range`, `--invert-pitch`)
-- [ ] Detección de BPM al cargar la pista y rejilla de beats
-- [ ] Botón Sync: iguala tempo y alinea el beat con el otro deck
-- [ ] Keylock con SoundTouch: cambiar velocidad sin cambiar el tono
-- [ ] Ajuste manual de la rejilla cuando la detección falle (habitual en salsa en vivo)
+- [~] Detección de BPM al cargar la pista y rejilla de beats: hecha (`BeatDetector`, rango 80-160 cambiable con `--bpm-min`); falta probarla con tu música real y rejillas variables para salsa en vivo con tempo que se mueve
+- [x] Botón Sync: iguala tempo y alinea el beat con el otro deck; el deck sigue al otro mientras dure el sync, y al soltarlo el pitch no salta
+- [x] Keylock con SoundTouch: cambiar velocidad sin cambiar el tono (pad 1, `--keylock`, teclas K/L)
+- [x] Ajuste manual de la rejilla cuando la detección falle: mantener Sync + jog mueve la rejilla, pads 2/3 = BPM ÷2/×2, pad 4 = beat aquí
 
 ## Fase 5: biblioteca musical
 
 Encontrar la siguiente canción en segundos, filtrando por género, BPM o tonalidad.
 
 - [~] Escanear carpetas de música (`--music`): hecho; falta leer etiquetas (título, artista, género) con TagLib#
-- [ ] Guardar BPM, tonalidad y cues en SQLite para no recalcularlos
+- [ ] Guardar BPM, tonalidad, rejilla y cues en SQLite para no recalcularlos (hoy el BPM se calcula en cada carga, unos 0,2 s)
 - [ ] Búsqueda instantánea y filtros por género, BPM y tonalidad
 - [ ] Listas de reproducción (crates) y una cola de "siguientes"
 - [x] Navegar la biblioteca y cargar pistas con el encoder y los botones de la mesa
@@ -93,7 +93,7 @@ pantalla de consola con los dos decks y la biblioteca.
 
 Para cuando la app con la mesa esté terminada.
 
-- [ ] Hot cues en los pads, guardados por pista
+- [ ] Hot cues en los pads, guardados por pista (hoy los pads hacen keylock y ajuste de rejilla; habrá que moverlos a un modo de pads)
 - [ ] Loops automáticos de 1, 2, 4 y 8 beats
 - [ ] Efectos: filtro, eco y reverb, controlados desde la mesa
 - [~] EQ por canal: agudos y graves ya funcionan (los dos que tiene la mesa); falta el medio si se quiere EQ de tres bandas
@@ -140,5 +140,6 @@ Party Mix ⇄ DjApp.Midi (controles → app, LEDs → mesa)
 
 ## Siguiente paso
 
-Fase 4: detección de BPM, botón Sync y keylock con SoundTouch. Antes, cerrar lo parcial de las fases 1–3
-que afecta a pinchar hoy: confirmar las salidas de la Party Mix y medir la latencia real.
+Probar la fase 4 con la mesa y música real (¿el BPM sale bien en cumbia, salsa y bachata? ¿el keylock suena
+limpio?). Luego fase 5: biblioteca en SQLite con etiquetas y el BPM guardado. Sigue pendiente de las fases 1–3
+confirmar las salidas de la Party Mix y medir la latencia real.
