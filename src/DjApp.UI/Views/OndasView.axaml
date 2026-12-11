@@ -64,11 +64,10 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
         <Panel Grid.Row="3">
-          <ListBox Name="List" Classes="tracks cards" ItemsSource="{Binding Library.Rows}" SelectedIndex="{Binding Library.SelectedIndex}">
+          <ListBox Name="List" Classes="tracks cards" c:TrackDragDrop.IsSource="True" ItemsSource="{Binding Library.Rows}" SelectedIndex="{Binding Library.SelectedIndex}">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:TrackRowViewModel">
-                <Grid Classes="row" Classes.played="{Binding WasPlayed}" ColumnDefinitions="*,Auto,Auto" Margin="12,9" ColumnSpacing="12"
-                      Background="Transparent" c:TrackDragDrop.Path="{Binding Path}">
+                <Grid Classes="row" Classes.played="{Binding WasPlayed}" ColumnDefinitions="*,Auto,Auto" Margin="12,9" ColumnSpacing="12" Background="Transparent">
                   <StackPanel VerticalAlignment="Center">
                     <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                     <TextBlock Classes="muted" Text="{Binding Subtitle}" FontSize="13" TextTrimming="CharacterEllipsis" />

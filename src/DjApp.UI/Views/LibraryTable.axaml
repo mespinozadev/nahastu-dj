@@ -20,11 +20,10 @@
         <Button Grid.Column="4" Classes="header" Content="GÉNERO" Command="{Binding SortCommand}" CommandParameter="Genre" />
         <TextBlock Grid.Column="5" Classes="label" Text="DURACIÓN" HorizontalAlignment="Right" />
       </Grid>
-      <ListBox Name="List" Grid.Row="2" Classes="tracks" ItemsSource="{Binding Rows}" SelectedIndex="{Binding SelectedIndex}">
+      <ListBox Name="List" Grid.Row="2" Classes="tracks" c:TrackDragDrop.IsSource="True" ItemsSource="{Binding Rows}" SelectedIndex="{Binding SelectedIndex}">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:TrackRowViewModel">
-            <Grid Classes="row" Classes.played="{Binding WasPlayed}" ColumnDefinitions="3*,2*,64,60,120,70" Height="32" Margin="12,0"
-                  Background="Transparent" c:TrackDragDrop.Path="{Binding Path}">
+            <Grid Classes="row" Classes.played="{Binding WasPlayed}" ColumnDefinitions="3*,2*,64,60,120,70" Height="32" Margin="12,0" Background="Transparent">
               <TextBlock Text="{Binding Title}" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
               <TextBlock Grid.Column="1" Classes="soft" Text="{Binding Artist}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
               <TextBlock Grid.Column="2" Classes="mono" Text="{Binding Bpm}" VerticalAlignment="Center" HorizontalAlignment="Right" />
