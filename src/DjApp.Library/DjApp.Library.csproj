@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Biblioteca musical: base de datos SQLite y lectura de etiquetas con TagLib#. Funciona en cualquier sistema. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <PackageReference Include="TagLibSharp" Version="2.3.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DjApp.Core\DjApp.Core.csproj" />
+  </ItemGroup>
+</Project>
