@@ -12,5 +12,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\DjApp.Core\DjApp.Core.csproj" />
+    <ProjectReference Include="..\..\src\DjApp.Audio\DjApp.Audio.csproj" />
   </ItemGroup>
 </Project>
