@@ -71,13 +71,17 @@ public class DropOnDeckTests
 
 public class DragDropRenderTests
 {
+    static DragDropRenderTests() => TrackDragDrop.Log = null;
+
     private static HeadlessUnitTestSession Session => TestApp.Session;
 
-    private static IDataTransfer Track(string path)
+    private static IDataTransfer Track(string path) => TrackDragDrop.Carrying(path);
+
+    private static IDataTransfer Text(string text)
     {
         var data = new DataTransfer();
         var item = new DataTransferItem();
-        item.Set(TrackDragDrop.TrackFormat, path);
+        item.SetText(text);
         data.Add(item);
         return data;
     }
@@ -116,9 +120,10 @@ public class DragDropRenderTests
             vm.Tick(DateTime.Now);
             Dispatcher.UIThread.RunJobs();
             window.CaptureRenderedFrame();
-            var sources = ((MainView)window.Content!).CurrentView!.GetVisualDescendantsOf<Control>()
-                .Count(c => TrackDragDrop.GetPath(c) is not null);
-            Assert.True(sources >= 3, $"{layout}: {sources} elementos arrastrables");
+            var view = ((MainView)window.Content!).CurrentView!;
+            var source = Assert.Single(view.GetVisualDescendantsOf<Control>(), TrackDragDrop.GetIsSource);
+            var rows = source.GetVisualDescendantsOf<TextBlock>().Select(TrackDragDrop.RowAt).OfType<TrackRowViewModel>().Distinct().Count();
+            Assert.True(rows >= 3, $"{layout}: {rows} filas o tarjetas arrastrables");
             window.Close();
         }, CancellationToken.None);
 
@@ -126,10 +131,59 @@ public class DragDropRenderTests
         Assert.Equal(Demo.Path("rio.mp3"), demo.Mixer.DeckB.Track?.Path);
     }
 
+    [Theory]
+    [InlineData(UiLayout.Cabina)]
+    [InlineData(UiLayout.Ondas)]
+    public async Task Dragging_a_row_with_the_mouse_onto_a_deck_loads_it(UiLayout layout)
+    {
+        using var demo = new Demo();
+        var vm = new MainViewModel(demo.Engine, demo.Session) { Layout = layout };
+        var log = Path.GetTempFileName();
+        await Session.Dispatch(async () =>
+        {
+            TrackDragDrop.Log = log;
+            try
+            {
+                var window = new Window { Width = 1440, Height = 900, Content = new MainView { DataContext = vm } };
+                window.Show();
+                vm.Tick(DateTime.Now);
+                Dispatcher.UIThread.RunJobs();
+                window.CaptureRenderedFrame();
+                var view = ((MainView)window.Content!).CurrentView!;
+                var title = view.GetVisualDescendantsOf<TextBlock>().First(t => t.Text == "Mambo de Medianoche");
+                var deckB = view.GetVisualDescendantsOf<UserControl>().Where(TrackDragDrop.GetIsDeckTarget).Last();
+
+                var from = title.TranslatePoint(new Point(5, 5), window)!.Value;
+                var to = deckB.TranslatePoint(new Point(deckB.Bounds.Width / 2, deckB.Bounds.Height / 2), window)!.Value;
+                window.MouseDown(from, MouseButton.Left);
+                window.MouseMove(from + new Point(20, 0), RawInputModifiers.LeftMouseButton);
+                Dispatcher.UIThread.RunJobs();
+                window.MouseMove(to, RawInputModifiers.LeftMouseButton);
+                Dispatcher.UIThread.RunJobs();
+                window.MouseUp(to, MouseButton.Left);
+                Dispatcher.UIThread.RunJobs();
+                await Task.Delay(100);
+                Dispatcher.UIThread.RunJobs();
+                window.Close();
+            }
+            finally
+            {
+                TrackDragDrop.Log = null;
+            }
+        }, CancellationToken.None);
+
+        var text = File.ReadAllText(log);
+        File.Delete(log);
+        Assert.Contains("arrastrar: /musica/mambo.mp3", text);
+        Assert.Equal(Demo.Path("mambo.mp3"), demo.Mixer.DeckB.Track?.Path);
+    }
+
     [Fact]
     public void Dragged_data_carries_the_track_path()
     {
         Assert.Equal(["/m/a.mp3"], TrackDragDrop.PathsIn(Track("/m/a.mp3")));
+        Assert.Equal(["/m/b.mp3"], TrackDragDrop.PathsIn(Text("\"/m/b.mp3\"")));  // texto con una ruta de audio
+        Assert.Empty(TrackDragDrop.PathsIn(Text("hola")));
         Assert.Empty(TrackDragDrop.PathsIn(null));
     }
 }

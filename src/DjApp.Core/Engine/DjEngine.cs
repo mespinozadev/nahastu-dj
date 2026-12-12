@@ -435,6 +435,9 @@ public sealed class DjEngine : IDisposable
         _controller!.SetLed(id, on);
     }
 
+    /// <summary>Muestra un aviso en pantalla (por ejemplo, algo que se soltó sobre un deck y no se reconoce).</summary>
+    public void Report(string message) => Notify(message);
+
     private void Notify(string message)
     {
         Notice = message;

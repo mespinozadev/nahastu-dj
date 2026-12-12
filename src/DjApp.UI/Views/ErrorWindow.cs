@@ -10,6 +10,7 @@ public sealed class ErrorWindow : Window
     public ErrorWindow(string message)
     {
         Title = "Nahastu: no se pudo arrancar";
+        Icon = new WindowIcon(Avalonia.Platform.AssetLoader.Open(new Uri("avares://DjApp.UI/Assets/nahastu.ico")));
         Width = 640;
         Height = 280;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;

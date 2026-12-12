@@ -3,6 +3,8 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <AssemblyName>Nahastu</AssemblyName>
+    <!-- Icono del .exe (Explorador, accesos directos). Fuente: assets/icono/ -->
+    <ApplicationIcon>..\DjApp.UI\Assets\nahastu.ico</ApplicationIcon>
     <ServerGarbageCollection>false</ServerGarbageCollection>
     <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
   </PropertyGroup>

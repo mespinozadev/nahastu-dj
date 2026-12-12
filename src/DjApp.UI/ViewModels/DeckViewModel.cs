@@ -284,6 +284,9 @@ public sealed class DeckViewModel : ObservableObject
         return _engine.LoadFileAsync(Id, path);
     }
 
+    /// <summary>Muestra un aviso en la línea de abajo.</summary>
+    public void Report(string message) => _engine.Report(message);
+
     /// <summary>¿Se puede soltar aquí ahora? (un deck que suena no se pisa).</summary>
     public bool AcceptsDrop => !_deck.IsPlaying;
 
