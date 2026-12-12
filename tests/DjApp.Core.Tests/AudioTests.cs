@@ -247,6 +247,7 @@ public class MixerTests
         var m = WithConstantDecks(0.2f, 0.3f);
         m.Crossfader = 0; // master: solo A
         m.DeckB.Volume = 0;
+        m.DeckA.Pfl = false;
         m.DeckB.Pfl = true; // auriculares: solo B, aunque su fader esté abajo
         m.HeadMix = 0;
 
@@ -256,6 +257,23 @@ public class MixerTests
         Assert.Equal(0.2f, buf[0], 5); // master L
         Assert.Equal(0.3f, buf[2], 5); // auriculares L
         Assert.Equal(0.3f, buf[3], 5); // auriculares R
+    }
+
+    [Fact]
+    public void Both_decks_start_in_the_headphones_like_the_party_mix()
+    {
+        var m = WithConstantDecks(0.2f, 0.3f);
+        m.HeadMix = 0;
+        Assert.True(m.DeckA.Pfl);
+        Assert.True(m.DeckB.Pfl);
+
+        var buf = new float[2 * 4];
+        m.Render(buf, 2, 4);
+        Assert.Equal(0.5f, buf[2], 5); // los dos en los cascos desde el principio
+
+        m.DeckA.Pfl = false;
+        m.Render(buf, 2, 4);
+        Assert.Equal(0.3f, buf[2], 5); // apagar A en el PFL lo quita de verdad de los cascos
     }
 
     [Fact]
@@ -322,6 +340,17 @@ public class PartyMixDefaultsTests
         Assert.Equal(expected, e!.Value.ControlId);
     }
 
+    [Theory]
+    [InlineData(0x81, 0x1B, 0x00, false)] // note off: el PFL de B se apaga
+    [InlineData(0x91, 0x1B, 0x00, false)] // note on con velocidad 0: también apagado
+    [InlineData(0x91, 0x1B, 0x7F, true)]
+    public void Pfl_switch_message_carries_its_state(int status, int number, int value, bool on)
+    {
+        var e = Resolver.Resolve(MidiMessage.FromBytes((byte)status, (byte)number, (byte)value));
+        Assert.Equal("deck.b.pfl", e!.Value.ControlId);
+        Assert.Equal(on, e.Value.Pressed);
+    }
+
     [Fact]
     public void Jog_wheel_turns_are_relative()
     {
@@ -363,6 +392,46 @@ public class DjEngineTests
     private static DjEngine Engine(ITrackDecoder? decoder = null) =>
         new(new Mixer(TestAudio.Rate), new TrackLibrary(["Cumbia.mp3", "Salsa.mp3"]), decoder ?? new FakeDecoder());
 
+    private static readonly MappingResolver PartyMix = new(PartyMixDefaults.Mapping);
+
+    private static void Midi(DjEngine e, int status, int number, int value) =>
+        e.Handle(PartyMix.Resolve(MidiMessage.FromBytes((byte)status, (byte)number, (byte)value))!.Value);
+
+    [Fact]
+    public void Pfl_follows_the_party_mix_switch_without_toggling_twice()
+    {
+        using var e = Engine();
+        Assert.True(e.Mixer.DeckA.Pfl); // la mesa arranca con los dos PFL encendidos
+        Assert.True(e.Mixer.DeckB.Pfl);
+
+        Midi(e, 0x80, 0x1B, 0x00); // apagar A en la mesa (note off)
+        Assert.False(e.Mixer.DeckA.Pfl);
+        Assert.True(e.Mixer.DeckB.Pfl);
+
+        Midi(e, 0x90, 0x1B, 0x7F); // encenderlo otra vez (note on)
+        Assert.True(e.Mixer.DeckA.Pfl);
+        Midi(e, 0x90, 0x1B, 0x7F); // un note on repetido no lo vuelve a apagar
+        Assert.True(e.Mixer.DeckA.Pfl);
+
+        Midi(e, 0x80, 0x1B, 0x00);
+        Midi(e, 0x80, 0x1B, 0x00); // ni un note off repetido lo enciende
+        Assert.False(e.Mixer.DeckA.Pfl);
+    }
+
+    [Fact]
+    public void Pfl_screen_button_toggles_the_real_state_and_the_switch_wins_afterwards()
+    {
+        using var e = Engine();
+        e.TogglePfl("b");
+        Assert.False(e.Mixer.DeckB.Pfl);
+        e.TogglePfl("b");
+        Assert.True(e.Mixer.DeckB.Pfl);
+
+        e.TogglePfl("b"); // apagado desde la pantalla…
+        Midi(e, 0x91, 0x1B, 0x7F); // …y la mesa lo enciende: manda lo que dice la mesa
+        Assert.True(e.Mixer.DeckB.Pfl);
+    }
+
     [Fact]
     public async Task Browse_and_load_puts_selected_track_on_the_deck()
     {
@@ -402,6 +471,27 @@ public class DjEngineTests
         await e.LoadSelectedAsync("a");
         Assert.Contains("archivo dañado", e.Notice);
         Assert.False(e.Mixer.DeckA.IsLoading);
+    }
+
+    [Fact]
+    public async Task Failed_replacement_keeps_the_previous_track_on_deck_b()
+    {
+        using var e = Engine(new PickyDecoder());
+        await e.LoadAsync("b", "Salsa.mp3");
+        await e.LoadAsync("b", "Roto.m4a");
+        Assert.Equal("Salsa", e.Mixer.DeckB.Status().Title);
+        Assert.False(e.Mixer.DeckB.IsLoading);
+        Assert.Contains("no se pudo cargar", e.Notice);
+        Assert.Contains("Sigue cargada «Salsa»", e.Notice);
+    }
+
+    /// <summary>Falla con los .m4a, como Media Foundation con un archivo que no reconoce.</summary>
+    private sealed class PickyDecoder : ITrackDecoder
+    {
+        public Task<AudioTrack> DecodeAsync(string path, int sampleRate, CancellationToken ct = default) =>
+            path.EndsWith(".m4a")
+                ? Task.FromException<AudioTrack>(new NotSupportedException("Windows no reconoce el contenido."))
+                : new FakeDecoder().DecodeAsync(path, sampleRate, ct);
     }
 
     [Fact]

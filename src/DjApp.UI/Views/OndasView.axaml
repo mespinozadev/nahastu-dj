@@ -32,10 +32,16 @@
       <Border Grid.Row="1" Background="#12161E" CornerRadius="14" Padding="18,12">
         <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto" ColumnSpacing="10">
           <TextBlock Text="A" FontWeight="Bold" Foreground="#3AA8FF" VerticalAlignment="Center" />
-          <c:LevelMeter Grid.Column="1" Orientation="Horizontal" Segments="20" Width="160" Height="14" Value="{Binding DeckA.Level}" />
+          <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center">
+            <c:LevelMeter Orientation="Horizontal" Segments="20" Width="160" Height="14" Value="{Binding DeckA.Level}" />
+            <c:ChannelFader Orientation="Horizontal" Width="160" Height="16" Value="{Binding DeckA.Volume}" ToolTip.Tip="Volumen del deck A" />
+          </StackPanel>
           <c:FaderBar Grid.Column="2" Height="30" MinWidth="160" ShowLabels="False" Value="{Binding Mixer.Crossfader}" />
-          <c:LevelMeter Grid.Column="3" Orientation="Horizontal" Segments="20" Width="160" Height="14" Value="{Binding DeckB.Level}"
-                        RenderTransform="scale(-1,1)" />
+          <StackPanel Grid.Column="3" Spacing="6" VerticalAlignment="Center">
+            <c:LevelMeter Orientation="Horizontal" Segments="20" Width="160" Height="14" Value="{Binding DeckB.Level}"
+                          RenderTransform="scale(-1,1)" />
+            <c:ChannelFader Orientation="Horizontal" Width="160" Height="16" Value="{Binding DeckB.Volume}" ToolTip.Tip="Volumen del deck B" />
+          </StackPanel>
           <TextBlock Grid.Column="4" Text="B" FontWeight="Bold" Foreground="#FF8A3D" VerticalAlignment="Center" />
           <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="6" Margin="8,0,0,0" VerticalAlignment="Center">
             <Button Classes="small deckA" Classes.on="{Binding DeckA.Pfl}" Content="PFL A" Command="{Binding DeckA.PflCommand}" />

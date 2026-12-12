@@ -57,11 +57,17 @@
           <StackPanel Spacing="14" VerticalAlignment="Center">
             <Grid ColumnDefinitions="18,*">
               <TextBlock Text="A" Foreground="#3AA8FF" FontWeight="ExtraBold" />
-              <c:LevelMeter Grid.Column="1" Orientation="Horizontal" Segments="24" Height="16" Value="{Binding DeckA.Level}" />
+              <StackPanel Grid.Column="1" Spacing="6">
+                <c:LevelMeter Orientation="Horizontal" Segments="24" Height="16" Value="{Binding DeckA.Level}" />
+                <c:ChannelFader Orientation="Horizontal" Height="22" Value="{Binding DeckA.Volume}" ToolTip.Tip="Volumen del deck A" />
+              </StackPanel>
             </Grid>
             <Grid ColumnDefinitions="18,*">
               <TextBlock Text="B" Foreground="#FF8A3D" FontWeight="ExtraBold" />
-              <c:LevelMeter Grid.Column="1" Orientation="Horizontal" Segments="24" Height="16" Value="{Binding DeckB.Level}" />
+              <StackPanel Grid.Column="1" Spacing="6">
+                <c:LevelMeter Orientation="Horizontal" Segments="24" Height="16" Value="{Binding DeckB.Level}" />
+                <c:ChannelFader Orientation="Horizontal" Height="22" Value="{Binding DeckB.Volume}" ToolTip.Tip="Volumen del deck B" />
+              </StackPanel>
             </Grid>
             <c:FaderBar Height="34" Value="{Binding Mixer.Crossfader}" />
             <TextBlock Text="crossfader" Foreground="#A3A3A3" FontSize="12" HorizontalAlignment="Center" />

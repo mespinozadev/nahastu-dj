@@ -10,25 +10,32 @@ public sealed class MixerViewModel(DjEngine engine) : ObservableObject
     /// <summary>Diferencia máxima entre beats para decir que están "en fase".</summary>
     public const double InPhaseMs = 12;
 
-    private double _crossfader = 0.5;
+    private double _crossfader = engine.Mixer.Crossfader;
     /// <summary>0 = todo A, 1 = todo B. Se puede mover con el ratón; la mesa manda en cuanto lo tocas.</summary>
     public double Crossfader
     {
         get => _crossfader;
-        set
-        {
-            if (Set(ref _crossfader, value)) engine.Handle(ControlEvent.Fader("mixer.crossfader", value));
-        }
+        set => Move(ref _crossfader, value, "mixer.crossfader");
     }
 
-    private double _masterGain;
-    public double MasterGain { get => _masterGain; private set => Set(ref _masterGain, value); }
+    // Master y cascos: igual que el crossfader, se mueven con el ratón y la mesa manda en cuanto los tocas.
 
-    private double _headMix;
-    public double HeadMix { get => _headMix; private set => Set(ref _headMix, value); }
+    private double _masterGain = engine.Mixer.MasterGain;
+    public double MasterGain { get => _masterGain; set => Move(ref _masterGain, value, "master.gain"); }
 
-    private double _headGain;
-    public double HeadGain { get => _headGain; private set => Set(ref _headGain, value); }
+    private double _headMix = engine.Mixer.HeadMix;
+    /// <summary>0 = solo lo marcado con PFL, 1 = solo el master.</summary>
+    public double HeadMix { get => _headMix; set => Move(ref _headMix, value, "master.head_mix"); }
+
+    private double _headGain = engine.Mixer.HeadGain;
+    public double HeadGain { get => _headGain; set => Move(ref _headGain, value, "master.head_gain"); }
+
+    private void Move(ref double field, double value, string control, [System.Runtime.CompilerServices.CallerMemberName] string? name = null)
+    {
+        value = Math.Clamp(value, 0, 1);
+        Set(ref field, value, name);
+        engine.Handle(ControlEvent.Fader(control, value)); // siempre: el motor puede ir por delante de lo último leído
+    }
 
     private double _masterLevel;
     public double MasterLevel { get => _masterLevel; private set => Set(ref _masterLevel, value); }
@@ -46,11 +53,10 @@ public sealed class MixerViewModel(DjEngine engine) : ObservableObject
     public void Tick(double seconds, double masterPeak)
     {
         var m = engine.Mixer;
-        _crossfader = m.Crossfader;
-        Raise(nameof(Crossfader));
-        MasterGain = m.MasterGain;
-        HeadMix = m.HeadMix;
-        HeadGain = m.HeadGain;
+        Set(ref _crossfader, m.Crossfader, nameof(Crossfader));
+        Set(ref _masterGain, m.MasterGain, nameof(MasterGain));
+        Set(ref _headMix, m.HeadMix, nameof(HeadMix));
+        Set(ref _headGain, m.HeadGain, nameof(HeadGain));
         MasterLevel = MeterMath.Smooth(MasterLevel, masterPeak, seconds);
 
         var (text, inPhase) = PhaseOf(m.DeckA.Status(), m.DeckB.Status());

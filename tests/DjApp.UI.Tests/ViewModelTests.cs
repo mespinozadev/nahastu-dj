@@ -67,12 +67,33 @@ public class DeckViewModelTests
         Assert.Equal("96.0", vm.DeckB.Bpm); // sigue al A
         Assert.Contains("orig. 94.5", vm.DeckB.BpmCaption);
         Assert.Equal("+1.6 %", vm.DeckB.Pitch);
-        Assert.True(vm.DeckA.Pfl);
+        Assert.False(vm.DeckA.Pfl); // empezaba encendido: pulsar lo apaga
+        Assert.False(demo.Mixer.DeckA.Pfl);
 
         vm.DeckA.HalfBpmCommand.Execute(null);
         vm.Tick(DateTime.Now);
         Assert.Equal("48.0", vm.DeckA.Bpm);
         Assert.Equal(48, demo.Library.Find(Demo.Path("noche.mp3"))!.Bpm); // se guarda, como desde la mesa
+    }
+
+    [Fact]
+    public void Pfl_button_always_shows_what_the_headphones_get()
+    {
+        using var demo = new Demo();
+        var vm = new MainViewModel(demo.Engine, demo.Session);
+        vm.Tick(DateTime.Now);
+        Assert.True(vm.DeckA.Pfl); // encendidos al arrancar, como en la mesa
+        Assert.True(vm.DeckB.Pfl);
+
+        for (var i = 0; i < 4; i++) // pantalla, mesa, pantalla, mesa: el botón y los cascos nunca se desfasan
+        {
+            if (i % 2 == 0) vm.DeckB.PflCommand.Execute(null);
+            else demo.Engine.Handle(ControlEvent.Button("deck.b.pfl", !demo.Mixer.DeckB.Pfl));
+            vm.Tick(DateTime.Now);
+            Assert.Equal(demo.Mixer.DeckB.Pfl, vm.DeckB.Pfl);
+            Assert.Equal(i % 2 == 0, !vm.DeckB.Pfl);
+        }
+        Assert.True(vm.DeckA.Pfl); // el otro deck no se toca
     }
 
     [Fact]

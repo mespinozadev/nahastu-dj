@@ -311,6 +311,88 @@ public class SqliteTrackStoreTests
     }
 }
 
+public class TagBpmTests
+{
+    [Theory]
+    [InlineData("98.04", 98.04)]
+    [InlineData("98,04", 98.04)]
+    [InlineData("98.040000", 98.04)]
+    [InlineData(" 128 BPM", 128.0)]
+    [InlineData("116.100000", 116.1)]
+    [InlineData("0128", 128.0)]
+    public void Parses_tag_text_with_any_decimal_separator(string text, double expected) =>
+        Assert.Equal(expected, TagBpm.Parse(text));
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("abc")]
+    [InlineData("0")]
+    [InlineData("12")]
+    [InlineData("1.234.567")]
+    public void Rejects_what_is_not_a_bpm(string text) => Assert.Null(TagBpm.Parse(text));
+
+    [Theory]
+    [InlineData(98040000.0, 98.04)]   // lo que salía en la tabla
+    [InlineData(116100000.0, 116.1)]
+    [InlineData(115130000.0, 115.13)]
+    [InlineData(103490000.0, 103.49)]
+    [InlineData(9804.0, 98.04)]
+    [InlineData(1160.0, 116.0)]
+    [InlineData(174.0, 174.0)]
+    [InlineData(250.0, 250.0)]
+    public void Rescales_absurd_values(double raw, double expected) => Assert.Equal(expected, TagBpm.Normalize(raw));
+
+    [Theory]
+    [InlineData(0.0)]
+    [InlineData(-5.0)]
+    [InlineData(39.9)]
+    [InlineData(double.NaN)]
+    public void Drops_values_too_low(double raw) => Assert.Null(TagBpm.Normalize(raw));
+
+    [Fact]
+    public void Absurd_tag_bpm_never_reaches_the_library()
+    {
+        var t = new TrackInfo("/m/a.mp3").WithTags(new TrackTags(Bpm: 98040000));
+        Assert.Equal(98.04, t.Bpm);
+        Assert.Null(new TrackInfo("/m/b.mp3").WithTags(new TrackTags(Bpm: 3)).Bpm);
+        // Con rejilla propia la etiqueta no cuenta.
+        var analysed = new TrackInfo("/m/c.mp3") { Bpm = 95.5, GridAnchor = 0.1 }.WithTags(new TrackTags(Bpm: 98040000));
+        Assert.Equal(95.5, analysed.Bpm);
+    }
+
+    [Fact]
+    public void Opening_an_old_database_fixes_the_stored_tag_bpms()
+    {
+        using var dir = new TempFolder();
+        var db = Path.Combine(dir.Path, "vieja.db");
+        using (var store = new SqliteTrackStore(db))
+        {
+            store.SaveTracks([
+                new TrackInfo("/m/mal.mp3") { Bpm = 98040000 },
+                new TrackInfo("/m/basura.mp3") { Bpm = 7 },
+                new TrackInfo("/m/bien.mp3") { Bpm = 101.8 },
+                new TrackInfo("/m/analizada.mp3") { Bpm = 300, GridAnchor = 0.2 }]);
+        }
+        // Simula una biblioteca guardada por la versión anterior (esquema 1).
+        using (var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={db};Pooling=False"))
+        {
+            conn.Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "UPDATE tracks SET bpm = 98040000 WHERE path = '/m/mal.mp3'; PRAGMA user_version = 1;";
+            cmd.ExecuteNonQuery();
+        }
+
+        using (var store = new SqliteTrackStore(db))
+        {
+            var bpm = store.LoadTracks().ToDictionary(t => t.Path, t => t.Bpm);
+            Assert.Equal(98.04, bpm["/m/mal.mp3"]);
+            Assert.Null(bpm["/m/basura.mp3"]);
+            Assert.Equal(101.8, bpm["/m/bien.mp3"]);
+            Assert.Equal(300, bpm["/m/analizada.mp3"]); // la rejilla de la app no se toca
+        }
+    }
+}
+
 public class LibraryScannerTests
 {
     private sealed class FakeTags : ITagReader
@@ -404,6 +486,35 @@ public class TagLibTagReaderTests
         Assert.Equal(96, tags.Bpm);
         Assert.Equal("Am", tags.Key);
         Assert.Equal(1, tags.Duration.TotalSeconds, 1);
+    }
+
+    [Theory]
+    [InlineData("98.040000", 98.04)]
+    [InlineData("116.1", 116.1)]
+    [InlineData("98040000", 98.04)]
+    public void Reads_decimal_bpm_regardless_of_the_windows_region(string tbpm, double expected)
+    {
+        using var dir = new TempFolder();
+        var path = Path.Combine(dir.Path, "tono.wav");
+        WriteWav(path, seconds: 1);
+        using (var file = TagLib.File.Create(path))
+        {
+            var id3 = (TagLib.Id3v2.Tag)file.GetTag(TagLib.TagTypes.Id3v2, create: true);
+            id3.SetTextFrame("TBPM", tbpm);
+            file.Save();
+        }
+
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            // En español el punto es separador de miles: así es como salía 98040000.
+            System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("es-ES");
+            Assert.Equal(expected, new TagLibTagReader().Read(path).Bpm);
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = culture;
+        }
     }
 
     private static void WriteWav(string path, int seconds)

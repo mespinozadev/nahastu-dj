@@ -8,8 +8,8 @@ using Avalonia.Media.Immutable;
 namespace DjApp.UI.Controls;
 
 /// <summary>
-/// Crossfader horizontal. Muestra dónde está el de la mesa y se puede arrastrar con el ratón
-/// (la mesa vuelve a mandar en cuanto mueves el suyo).
+/// Crossfader horizontal. Muestra dónde está el de la mesa y se puede arrastrar con el ratón, mover con la rueda
+/// o centrar con doble clic (la mesa vuelve a mandar en cuanto mueves el suyo).
 /// </summary>
 public sealed class FaderBar : Control
 {
@@ -62,6 +62,13 @@ public sealed class FaderBar : Control
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        if (e.ClickCount == 2)
+        {
+            SetCurrentValue(ValueProperty, 0.5);
+            e.Handled = true;
+            return;
+        }
         _dragging = true;
         e.Pointer.Capture(this);
         Follow(e.GetPosition(this));
@@ -85,6 +92,15 @@ public sealed class FaderBar : Control
     {
         base.OnPointerCaptureLost(e);
         _dragging = false;
+    }
+
+    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+    {
+        base.OnPointerWheelChanged(e);
+        var steps = Math.Abs(e.Delta.Y) >= Math.Abs(e.Delta.X) ? e.Delta.Y : e.Delta.X;
+        if (steps == 0) return;
+        SetCurrentValue(ValueProperty, Math.Clamp(Value + Math.Sign(steps) * 0.05, 0, 1));
+        e.Handled = true;
     }
 
     private void Follow(Point p)

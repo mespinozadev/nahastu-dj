@@ -140,7 +140,10 @@ public sealed class DjEngine : IDisposable
                 if (deck.Track is { } cued && Math.Abs(deck.CueSeconds - cueBefore) > 1e-6) Library.SaveCue(cued.Path, deck.CueSeconds);
                 break;
             case "cue": deck.CueReleased(); break;
-            case "pfl" when e.Pressed: deck.Pfl = !deck.Pfl; break;
+            // El PFL de la Party Mix es un interruptor que se queda enclavado: manda note on al encenderse y note off
+            // al apagarse (Mixxx lo mapea igual). Por eso el mensaje dice el estado, no "alterna": si lo tratáramos
+            // como pulsación, el botón y los cascos se desfasarían. El botón de la pantalla usa TogglePfl.
+            case "pfl": deck.Pfl = e.Pressed; break;
             case "scratch" when e.Pressed: deck.ToggleScratchMode(); break;
             case "load" when e.Pressed: _ = LoadSelectedAsync(id); break;
             case "jog": deck.Jog(e.Delta); break;
@@ -180,6 +183,15 @@ public sealed class DjEngine : IDisposable
         if (ReferenceEquals(other.Leader, deck)) other.Unsync(); // el que te seguía pasa a mandar
         deck.SyncTo(other);
         Notify($"Deck {deck.Name} en sync con {other.Name}: {other.EffectiveBpm:0.0} BPM");
+        RefreshLeds();
+    }
+
+    /// <summary>Botón PFL de la pantalla: alterna el estado real del deck (la única fuente de verdad).</summary>
+    public void TogglePfl(string id) => SetPfl(id, !DeckFor(id).Pfl);
+
+    public void SetPfl(string id, bool on)
+    {
+        DeckFor(id).Pfl = on;
         RefreshLeds();
     }
 
@@ -354,7 +366,9 @@ public sealed class DjEngine : IDisposable
         }
         catch (Exception ex)
         {
-            Notify($"No se pudo cargar {TrackLibrary.TitleOf(path)}: {ex.Message}");
+            // La pista que había sigue en el deck (Load solo se llama si la decodificación fue bien).
+            var keeps = deck.Track is { } current ? $" Sigue cargada «{current.Title}»." : "";
+            Notify($"Deck {deck.Name}: no se pudo cargar «{title}». {ex.Message}{keeps}");
         }
         finally
         {

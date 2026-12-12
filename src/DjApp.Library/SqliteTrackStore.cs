@@ -11,7 +11,7 @@ namespace DjApp.Library;
 /// </summary>
 public sealed class SqliteTrackStore : ITrackStore
 {
-    private const int SchemaVersion = 1;
+    private const int SchemaVersion = 2;
 
     private readonly SqliteConnection _db;
     private readonly object _gate = new();
@@ -77,6 +77,32 @@ public sealed class SqliteTrackStore : ITrackStore
                 PRAGMA user_version = 1;
                 """);
         }
+        if (version < 2)
+        {
+            FixTagBpms();
+            Execute("PRAGMA user_version = 2;");
+        }
+    }
+
+    /// <summary>
+    /// Esquema 2: arregla los BPM de etiqueta que se guardaron mal (98040000 en vez de 98.04, por leerlos con la
+    /// configuración regional). Solo toca pistas sin rejilla propia; lo que no se pueda arreglar queda vacío
+    /// y se rellena al analizar la pista en un deck.
+    /// </summary>
+    private void FixTagBpms()
+    {
+        var bad = new List<(string Path, double Bpm)>();
+        using (var cmd = _db.CreateCommand())
+        {
+            cmd.CommandText = $"SELECT path, bpm FROM tracks WHERE grid_anchor IS NULL AND bpm IS NOT NULL AND (bpm < {TagBpm.Min} OR bpm > {TagBpm.Max})";
+            using var r = cmd.ExecuteReader();
+            while (r.Read()) bad.Add((r.GetString(0), r.GetDouble(1)));
+        }
+        if (bad.Count == 0) return;
+        using var tx = _db.BeginTransaction();
+        foreach (var (path, bpm) in bad)
+            Execute("UPDATE tracks SET bpm = $bpm WHERE path = $path", tx, ("$bpm", Db(TagBpm.Normalize(bpm))), ("$path", path));
+        tx.Commit();
     }
 
     public IReadOnlyList<TrackInfo> LoadTracks()

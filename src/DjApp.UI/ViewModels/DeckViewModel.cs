@@ -30,6 +30,10 @@ public sealed class DeckViewModel : ObservableObject
         _deck = engine.DeckFor(id);
         Name = _deck.Name;
         Palette = id == "a" ? DeckPalette.A : DeckPalette.B;
+        _volume = _deck.Volume;
+        _gain = _deck.Gain;
+        _treble = _deck.TrebleKnob;
+        _bass = _deck.BassKnob;
 
         PlayCommand = new RelayCommand(() => Press("play"));
         CueCommand = new RelayCommand(() => { Press("cue"); Release("cue"); });
@@ -38,7 +42,7 @@ public sealed class DeckViewModel : ObservableObject
         HalfBpmCommand = new RelayCommand(() => Press("pad2"));
         DoubleBpmCommand = new RelayCommand(() => Press("pad3"));
         BeatHereCommand = new RelayCommand(() => Press("pad4"));
-        PflCommand = new RelayCommand(() => Press("pfl"));
+        PflCommand = new RelayCommand(() => _engine.TogglePfl(Id)); // alterna el estado del motor; el botón lo lee en cada Tick
         LoadCommand = new RelayCommand(() => _ = _engine.LoadSelectedAsync(Id));
         Pads =
         [
@@ -170,17 +174,21 @@ public sealed class DeckViewModel : ObservableObject
 
     // ---------- Mezclador ----------
 
+    // Se pueden mover con el ratón: mandan al motor el mismo evento que el fader o la perilla de la mesa.
+    // En cada Tick se vuelven a leer del motor, así que la mesa manda en cuanto mueves el suyo.
+
     private double _volume;
-    public double Volume { get => _volume; private set => Set(ref _volume, value); }
+    /// <summary>Fader de volumen del canal (0..1).</summary>
+    public double Volume { get => _volume; set => Move(ref _volume, value, "volume"); }
 
     private double _gain = 0.5;
-    public double Gain { get => _gain; private set => Set(ref _gain, value); }
+    public double Gain { get => _gain; set => Move(ref _gain, value, "gain"); }
 
     private double _treble = 0.5;
-    public double Treble { get => _treble; private set => Set(ref _treble, value); }
+    public double Treble { get => _treble; set => Move(ref _treble, value, "treble"); }
 
     private double _bass = 0.5;
-    public double Bass { get => _bass; private set => Set(ref _bass, value); }
+    public double Bass { get => _bass; set => Move(ref _bass, value, "bass"); }
 
     private double _level;
     /// <summary>Medidor de nivel del canal (0..1, ya en escala de dB).</summary>
@@ -242,10 +250,10 @@ public sealed class DeckViewModel : ObservableObject
         Status = s.IsLoading ? "Cargando…" : track is null ? "Vacío" : s.IsAnalyzing ? "Calculando BPM…" : s.IsPlaying ? "Sonando" : "Parado";
         Pads[0].IsOn = s.Keylock;
 
-        Volume = _deck.Volume;
-        Gain = _deck.Gain;
-        Treble = _deck.TrebleKnob;
-        Bass = _deck.BassKnob;
+        Set(ref _volume, _deck.Volume, nameof(Volume));
+        Set(ref _gain, _deck.Gain, nameof(Gain));
+        Set(ref _treble, _deck.TrebleKnob, nameof(Treble));
+        Set(ref _bass, _deck.BassKnob, nameof(Bass));
         Level = MeterMath.Smooth(Level, peak, seconds);
     }
 
@@ -291,6 +299,13 @@ public sealed class DeckViewModel : ObservableObject
     public bool AcceptsDrop => !_deck.IsPlaying;
 
     private void Press(string control) => _engine.Handle(ControlEvent.Button($"deck.{Id}.{control}", true));
+    private void Move(ref double field, double value, string control, [System.Runtime.CompilerServices.CallerMemberName] string? name = null)
+    {
+        value = Math.Clamp(value, 0, 1);
+        Set(ref field, value, name);
+        _engine.Handle(ControlEvent.Fader($"deck.{Id}.{control}", value)); // siempre: el motor puede ir por delante de lo último leído
+    }
+
     private void Release(string control) => _engine.Handle(ControlEvent.Button($"deck.{Id}.{control}", false));
 }
 

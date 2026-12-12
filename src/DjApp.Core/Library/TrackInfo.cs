@@ -51,8 +51,9 @@ public sealed record TrackInfo(string Path)
         Year = tags.Year is > 0 ? tags.Year : null,
         Comment = Clean(tags.Comment),
         Duration = tags.Duration > TimeSpan.Zero ? tags.Duration : Duration,
-        // El BPM de la etiqueta solo vale mientras la app no tenga su propia rejilla.
-        Bpm = GridAnchor is not null ? Bpm : tags.Bpm is > 0 ? tags.Bpm : Bpm,
+        // El BPM de la etiqueta solo vale mientras la app no tenga su propia rejilla, y solo si es creíble
+        // (las etiquetas traen cosas como 98040000). Si no lo es, se queda vacío hasta que se analice en un deck.
+        Bpm = GridAnchor is not null ? Bpm : TagBpm.Normalize(tags.Bpm),
         Key = MusicalKey.Parse(tags.Key) ?? Key,
     };
 
