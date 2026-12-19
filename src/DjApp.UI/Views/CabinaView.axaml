@@ -1,0 +1,54 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DjApp.UI.ViewModels"
+             xmlns:c="using:DjApp.UI.Controls"
+             xmlns:v="using:DjApp.UI.Views"
+             x:Class="DjApp.UI.Views.CabinaView"
+             x:DataType="vm:MainViewModel">
+  <!-- Vista A · Cabina clásica: ondas apiladas arriba; deck A, mezclador y deck B; biblioteca abajo. -->
+  <Grid RowDefinitions="Auto,Auto,*" RowSpacing="8">
+    <Border Classes="panel" Background="{StaticResource SurfaceDeep}" Padding="0,8" ClipToBounds="True">
+      <Grid RowDefinitions="64,4,64">
+        <c:ScrollingWaveform Waveform="{Binding DeckA.Waveform}" Position="{Binding DeckA.Position}" Rate="{Binding DeckA.Rate}"
+                             Grid="{Binding DeckA.Grid}" CuePoint="{Binding DeckA.CuePoint}" Accent="{StaticResource AccentA}"
+                             ShowPlayhead="False" />
+        <c:ScrollingWaveform Grid.Row="2" Waveform="{Binding DeckB.Waveform}" Position="{Binding DeckB.Position}" Rate="{Binding DeckB.Rate}"
+                             Grid="{Binding DeckB.Grid}" CuePoint="{Binding DeckB.CuePoint}" Accent="{StaticResource AccentB}"
+                             ShowPlayhead="False" />
+        <Rectangle Grid.RowSpan="3" Width="2" Fill="White" Opacity="0.85" HorizontalAlignment="Center" />
+        <TextBlock Text="A" FontSize="11" FontWeight="Bold" Foreground="#3AA8FF" Margin="12,2" />
+        <TextBlock Grid.Row="2" Text="B" FontSize="11" FontWeight="Bold" Foreground="#FF8A3D" Margin="12,2" VerticalAlignment="Bottom" />
+        <Border Grid.RowSpan="3" Classes="chip" Background="{StaticResource GoodSurface}" IsVisible="{Binding Mixer.IsInPhase}"
+                HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12,0">
+          <TextBlock Text="en fase" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource GoodText}" />
+        </Border>
+      </Grid>
+    </Border>
+
+    <Grid Grid.Row="1" ColumnDefinitions="*,300,*" ColumnSpacing="8">
+      <v:DeckPanel Classes="deckA" DataContext="{Binding DeckA}" />
+      <v:MixerPanel Grid.Column="1" />
+      <v:DeckPanel Grid.Column="2" Classes="deckB" DataContext="{Binding DeckB}" />
+    </Grid>
+
+    <Grid Grid.Row="2" ColumnDefinitions="200,*" ColumnSpacing="8" MinHeight="200">
+      <Border Classes="panel" Padding="10">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Top" Classes="label" Text="BIBLIOTECA" Margin="8,4,8,6" />
+          <ScrollViewer>
+            <ItemsControl ItemsSource="{Binding Library.Views}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ViewTabViewModel">
+                  <Button Classes="navitem" Classes.current="{Binding IsCurrent}" Command="{Binding Command}">
+                    <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+      <v:LibraryTable Grid.Column="1" DataContext="{Binding Library}" />
+    </Grid>
+  </Grid>
+</UserControl>

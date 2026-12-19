@@ -8,6 +8,8 @@ public sealed class Mixer
 {
     private float[] _a = Array.Empty<float>();
     private float[] _b = Array.Empty<float>();
+    private readonly object _meterGate = new();
+    private float _peakA, _peakB, _peakMaster;
 
     /// <param name="stretcherFactory">Crea el keylock de cada deck (recibe la frecuencia); sin él no hay keylock.</param>
     public Mixer(int sampleRate, Func<int, ITimeStretcher>? stretcherFactory = null)
@@ -65,6 +67,7 @@ public sealed class Mixer
 
         var block = output[..(frames * channels)];
         block.Clear();
+        float pa = 0, pb = 0, pm = 0;
         for (var f = 0; f < frames; f++)
         {
             var o = f * channels;
@@ -72,6 +75,9 @@ public sealed class Mixer
             var r = a[f * 2 + 1] * ga + b[f * 2 + 1] * gb;
             block[o] = Clip(l);
             block[o + 1] = Clip(r);
+            pa = Math.Max(pa, Math.Max(Math.Abs(a[f * 2]), Math.Abs(a[f * 2 + 1])));
+            pb = Math.Max(pb, Math.Max(Math.Abs(b[f * 2]), Math.Abs(b[f * 2 + 1])));
+            pm = Math.Max(pm, Math.Max(Math.Abs(l), Math.Abs(r)));
 
             if (phones)
             {
@@ -80,6 +86,28 @@ public sealed class Mixer
                 block[o + 2] = Clip((cueL * (1 - mix) + l * mix) * head);
                 block[o + 3] = Clip((cueR * (1 - mix) + r * mix) * head);
             }
+        }
+
+        lock (_meterGate)
+        {
+            _peakA = Math.Max(_peakA, pa);
+            _peakB = Math.Max(_peakB, pb);
+            _peakMaster = Math.Max(_peakMaster, pm);
+        }
+    }
+
+    /// <summary>
+    /// Picos desde la última lectura (para los medidores de nivel) y los pone a cero. El de cada canal es antes del
+    /// fader de volumen, como en una mesa: sirve para ajustar la ganancia. El del master es lo que sale.
+    /// 1 = 0 dBFS; el master por encima de 1 se recorta.
+    /// </summary>
+    public MeterLevels TakePeaks()
+    {
+        lock (_meterGate)
+        {
+            var levels = new MeterLevels(_peakA, _peakB, _peakMaster);
+            _peakA = _peakB = _peakMaster = 0;
+            return levels;
         }
     }
 
@@ -92,3 +120,6 @@ public sealed class Mixer
         _b = new float[samples];
     }
 }
+
+/// <summary>Picos de nivel (0..1, lineales) del deck A, el deck B y el master.</summary>
+public readonly record struct MeterLevels(float A, float B, float Master);

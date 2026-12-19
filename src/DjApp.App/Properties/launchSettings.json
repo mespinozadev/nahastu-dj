@@ -1,0 +1,8 @@
+{
+  "profiles": {
+    "DjApp.App": {
+      "commandName": "Project",
+      "commandLineArgs": "-- --music \"C:\\Users\\Usuario\\Music\\MUSICA\""
+    }
+  }
+}

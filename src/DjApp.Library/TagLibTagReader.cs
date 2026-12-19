@@ -23,7 +23,28 @@ public sealed class TagLibTagReader : ITagReader
             Year: tag.Year > 0 ? (int)tag.Year : null,
             Comment: tag.Comment,
             Duration: file.Properties?.Duration ?? TimeSpan.Zero,
-            Bpm: tag.BeatsPerMinute > 0 ? tag.BeatsPerMinute : null,
+            Bpm: ReadBpm(file),
             Key: tag.InitialKey);
+    }
+
+    /// <summary>
+    /// El BPM se lee del texto de la etiqueta y no de <c>Tag.BeatsPerMinute</c>: TagLib# lo convierte con la
+    /// configuración regional (en español "98.040000" daba 98040000) y además lo redondea a entero.
+    /// </summary>
+    private static double? ReadBpm(TagLib.File file)
+    {
+        if (file.GetTag(TagLib.TagTypes.Id3v2, false) is TagLib.Id3v2.Tag id3 &&
+            TagLib.Id3v2.TextInformationFrame.Get(id3, "TBPM", false)?.Text is { Length: > 0 } text &&
+            TagBpm.Parse(text[0]) is { } fromId3)
+        {
+            return fromId3;
+        }
+        if (file.GetTag(TagLib.TagTypes.Xiph, false) is TagLib.Ogg.XiphComment xiph &&
+            TagBpm.Parse(xiph.GetFirstField("BPM")) is { } fromXiph)
+        {
+            return fromXiph;
+        }
+        var bpm = file.Tag.BeatsPerMinute;
+        return bpm > 0 ? TagBpm.Normalize(bpm) : null;
     }
 }

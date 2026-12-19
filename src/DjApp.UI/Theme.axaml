@@ -1,0 +1,197 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Estilos comunes a las tres vistas. Deck A azul, deck B naranja; números en JetBrains Mono. -->
+
+  <Style Selector="TextBlock.mono">
+    <Setter Property="FontFamily" Value="{StaticResource Mono}" />
+  </Style>
+  <Style Selector="TextBlock.muted">
+    <Setter Property="Foreground" Value="{StaticResource Muted}" />
+  </Style>
+  <Style Selector="TextBlock.soft">
+    <Setter Property="Foreground" Value="{StaticResource TextSoft}" />
+  </Style>
+  <Style Selector="TextBlock.label">
+    <Setter Property="Foreground" Value="{StaticResource Muted}" />
+    <Setter Property="FontSize" Value="11" />
+  </Style>
+  <Style Selector="TextBlock.logo">
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="FontSize" Value="18" />
+    <Setter Property="LetterSpacing" Value="0.5" />
+  </Style>
+
+  <Style Selector="Border.panel">
+    <Setter Property="Background" Value="{StaticResource Surface}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+  </Style>
+  <Style Selector="Border.chip">
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="Padding" Value="10,3" />
+  </Style>
+
+  <!-- Botones de deck: "on" = activo (sync, keylock, PFL, pads encendidos); "play" sonando = relleno. -->
+  <Style Selector="Button.small">
+    <Setter Property="Height" Value="32" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Padding" Value="10,0" />
+  </Style>
+  <Style Selector="Button.big">
+    <Setter Property="Height" Value="44" />
+  </Style>
+  <Style Selector="Button.pad">
+    <Setter Property="Height" Value="44" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Background" Value="#1B2027" />
+    <Setter Property="BorderBrush" Value="#2C333D" />
+    <Setter Property="Foreground" Value="{StaticResource Muted}" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector=":is(Control).deckA Button.on">
+    <Setter Property="Background" Value="#13293A" />
+    <Setter Property="BorderBrush" Value="#3AA8FF" />
+    <Setter Property="Foreground" Value="#8CCBFF" />
+  </Style>
+  <Style Selector=":is(Control).deckB Button.on">
+    <Setter Property="Background" Value="#3A2312" />
+    <Setter Property="BorderBrush" Value="#FF8A3D" />
+    <Setter Property="Foreground" Value="#FFB988" />
+  </Style>
+  <Style Selector=":is(Control).deckA Button.fill">
+    <Setter Property="Background" Value="#3AA8FF" />
+    <Setter Property="BorderBrush" Value="#3AA8FF" />
+    <Setter Property="Foreground" Value="#0E1013" />
+  </Style>
+  <Style Selector=":is(Control).deckB Button.fill">
+    <Setter Property="Background" Value="#FF8A3D" />
+    <Setter Property="BorderBrush" Value="#FF8A3D" />
+    <Setter Property="Foreground" Value="#0E1013" />
+  </Style>
+
+  <!-- Selector de vista (A · B · C) en la cabecera -->
+  <Style Selector="Button.layout">
+    <Setter Property="Height" Value="30" />
+    <Setter Property="MinWidth" Value="34" />
+    <Setter Property="Padding" Value="10,0" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="#2C333D" />
+    <Setter Property="Foreground" Value="{StaticResource TextSoft}" />
+  </Style>
+  <Style Selector="Button.layout.current">
+    <Setter Property="Background" Value="{StaticResource Text}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Text}" />
+    <Setter Property="Foreground" Value="{StaticResource Bg}" />
+  </Style>
+
+  <!-- Pestañas de la biblioteca -->
+  <Style Selector="Button.tab">
+    <Setter Property="Height" Value="32" />
+    <Setter Property="CornerRadius" Value="16" />
+    <Setter Property="Padding" Value="12,0" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Background" Value="{StaticResource Raised}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="{StaticResource TextSoft}" />
+  </Style>
+  <Style Selector="Button.tab.current">
+    <Setter Property="Background" Value="{StaticResource Text}" />
+    <Setter Property="Foreground" Value="{StaticResource Bg}" />
+  </Style>
+  <Style Selector="Button.header">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Foreground" Value="{StaticResource Muted}" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+  </Style>
+
+  <Style Selector="TextBox.search">
+    <Setter Property="Height" Value="34" />
+    <Setter Property="Background" Value="{StaticResource Bg}" />
+    <Setter Property="BorderBrush" Value="#2C333D" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+
+  <!-- Tabla de pistas -->
+  <Style Selector="ListBox.tracks">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="ListBox.tracks ListBoxItem">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+  </Style>
+  <Style Selector="ListBox.tracks ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource Selection}" />
+  </Style>
+  <Style Selector="ListBox.tracks ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#181E26" />
+  </Style>
+  <Style Selector="ListBox.tracks ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource Selection}" />
+  </Style>
+  <Style Selector="Border.keychip">
+    <Setter Property="Background" Value="{StaticResource Raised}" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Padding" Value="6,1" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+  <Style Selector="Border.keychip.match">
+    <Setter Property="Background" Value="{StaticResource GoodSurface}" />
+  </Style>
+  <Style Selector="Border.keychip TextBlock">
+    <Setter Property="Foreground" Value="{StaticResource TextSoft}" />
+  </Style>
+  <Style Selector="Border.keychip.match TextBlock">
+    <Setter Property="Foreground" Value="{StaticResource GoodText}" />
+  </Style>
+  <Style Selector="Grid.row.played TextBlock">
+    <Setter Property="Opacity" Value="0.45" />
+  </Style>
+
+  <!-- Lista de vistas a la izquierda de la biblioteca (vista A) -->
+  <Style Selector="Button.navitem">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Height" Value="32" />
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="Foreground" Value="{StaticResource TextSoft}" />
+  </Style>
+  <Style Selector="Button.navitem.current">
+    <Setter Property="Background" Value="{StaticResource Selection}" />
+    <Setter Property="Foreground" Value="{StaticResource Text}" />
+  </Style>
+
+  <!-- Tarjetas de sugerencias del modo escenario -->
+  <Style Selector="Button.suggestion">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="VerticalContentAlignment" Value="Top" />
+    <Setter Property="Padding" Value="14" />
+    <Setter Property="CornerRadius" Value="14" />
+    <Setter Property="Background" Value="#0A0A0A" />
+    <Setter Property="BorderBrush" Value="#262626" />
+    <Setter Property="FontWeight" Value="Normal" />
+  </Style>
+  <Style Selector="Button.suggestion.best">
+    <Setter Property="BorderBrush" Value="#6EF0B0" />
+  </Style>
+
+  <!-- Arrastrar una pista sobre un deck: se ilumina si se puede soltar, en rojo si está sonando -->
+  <Style Selector="UserControl.dropping Border#Root">
+    <Setter Property="BorderBrush" Value="White" />
+    <Setter Property="Background" Value="#1C2733" />
+  </Style>
+  <Style Selector="UserControl.refusing Border#Root">
+    <Setter Property="BorderBrush" Value="{StaticResource Danger}" />
+  </Style>
+</Styles>

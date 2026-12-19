@@ -1,0 +1,78 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DjApp.UI.ViewModels"
+             xmlns:c="using:DjApp.UI.Controls"
+             x:Class="DjApp.UI.Views.DeckPanel"
+             x:DataType="vm:DeckViewModel"
+             c:TrackDragDrop.IsDeckTarget="True">
+  <!-- Deck de la vista A: título, BPM, onda completa, tiempos, botones y pads. -->
+  <UserControl.Styles>
+    <Style Selector="Border#Root.ending">
+      <Setter Property="BorderBrush" Value="{StaticResource Danger}" />
+    </Style>
+    <Style Selector="Border#Root.ending.blink">
+      <Setter Property="Background" Value="#241316" />
+    </Style>
+    <Style Selector="TextBlock#Left.ending">
+      <Setter Property="Foreground" Value="{StaticResource Danger}" />
+      <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+  </UserControl.Styles>
+  <Border Name="Root" Classes="panel" Classes.ending="{Binding IsEnding}" Classes.blink="{Binding EndBlink}"
+          Padding="14" BorderThickness="1,3,1,1">
+    <Border.BorderBrush>
+      <SolidColorBrush Color="{Binding Palette.Accent}" />
+    </Border.BorderBrush>
+    <StackPanel Spacing="10">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <Border Width="44" Height="44" CornerRadius="6" Background="{Binding Palette.SurfaceBrush}">
+          <TextBlock Text="{Binding Name}" FontSize="22" FontWeight="Bold" Foreground="{Binding Palette.AccentBrush}"
+                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+        <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center">
+          <TextBlock Text="{Binding Title}" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+          <TextBlock Classes="muted" Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+        <StackPanel Grid.Column="2" HorizontalAlignment="Right">
+          <TextBlock Classes="mono" Text="{Binding Bpm}" FontSize="28" FontWeight="Bold" HorizontalAlignment="Right" />
+          <TextBlock Classes="label" Text="{Binding BpmCaption}" HorizontalAlignment="Right" />
+        </StackPanel>
+      </Grid>
+      <c:TrackOverview Height="36" Waveform="{Binding Waveform}" Position="{Binding Position}" Duration="{Binding Duration}"
+                       CuePoint="{Binding CuePoint}" WarningSeconds="{Binding EndWarningSeconds}" Accent="{Binding Palette.Accent}" />
+      <Grid ColumnDefinitions="*,Auto,*">
+        <TextBlock Classes="mono soft" Text="{Binding Elapsed}" />
+        <TextBlock Grid.Column="1" Classes="label" Text="{Binding Status}" VerticalAlignment="Center" />
+        <TextBlock Name="Left" Grid.Column="2" Classes="mono muted" Classes.ending="{Binding IsEnding}"
+                   Text="{Binding Remaining}" HorizontalAlignment="Right" />
+      </Grid>
+      <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto">
+        <Button Classes="big" Content="CUE" Command="{Binding CueCommand}" Margin="0,0,8,0" ToolTip.Tip="Cue" />
+        <Button Grid.Column="1" Classes="big" Classes.fill="{Binding IsPlaying}" Width="56" Padding="0"
+                Command="{Binding PlayCommand}" Margin="0,0,8,0" ToolTip.Tip="Play / pausa">
+          <Panel>
+            <PathIcon Data="{StaticResource IconPlay}" Width="16" Height="16" IsVisible="{Binding !IsPlaying}" />
+            <PathIcon Data="{StaticResource IconPause}" Width="16" Height="16" IsVisible="{Binding IsPlaying}" />
+          </Panel>
+        </Button>
+        <Button Grid.Column="2" Classes="big" Classes.on="{Binding IsSynced}" Content="SYNC" Command="{Binding SyncCommand}" Margin="0,0,8,0" />
+        <Button Grid.Column="3" Classes="big" Content="LOAD" Command="{Binding LoadCommand}" ToolTip.Tip="Cargar la pista elegida en la biblioteca" />
+        <StackPanel Grid.Column="5" HorizontalAlignment="Right" VerticalAlignment="Center">
+          <TextBlock Classes="mono" Text="{Binding Pitch}" FontSize="16" HorizontalAlignment="Right" />
+          <TextBlock Classes="label" Text="{Binding PitchRange}" HorizontalAlignment="Right" />
+        </StackPanel>
+      </Grid>
+      <c:BeatLights Height="6" Gap="4" Beat="{Binding BeatInBar}" Accent="{Binding Palette.Accent}" />
+      <ItemsControl ItemsSource="{Binding Pads}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><UniformGrid Columns="4" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:PadViewModel">
+            <Button Classes="pad" Classes.on="{Binding IsOn}" Content="{Binding Label}" Command="{Binding Command}" Margin="3,0" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </Border>
+</UserControl>

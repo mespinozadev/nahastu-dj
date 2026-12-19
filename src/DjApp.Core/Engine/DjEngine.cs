@@ -56,6 +56,9 @@ public sealed class DjEngine : IDisposable
     public Mixer Mixer { get; }
     public TrackLibrary Library { get; }
 
+    /// <summary>Lee las etiquetas de los archivos que llegan de fuera de la biblioteca (arrastrados al deck).</summary>
+    public ITagReader? TagReader { get; set; }
+
     /// <summary>BPM más bajo que se muestra; el más alto es el doble (80 → 80-160; una salsa a 180 sale a 90).</summary>
     public double MinBpm { get; set; } = BeatDetector.DefaultMinBpm;
 
@@ -137,7 +140,10 @@ public sealed class DjEngine : IDisposable
                 if (deck.Track is { } cued && Math.Abs(deck.CueSeconds - cueBefore) > 1e-6) Library.SaveCue(cued.Path, deck.CueSeconds);
                 break;
             case "cue": deck.CueReleased(); break;
-            case "pfl" when e.Pressed: deck.Pfl = !deck.Pfl; break;
+            // El PFL de la Party Mix es un interruptor que se queda enclavado: manda note on al encenderse y note off
+            // al apagarse (Mixxx lo mapea igual). Por eso el mensaje dice el estado, no "alterna": si lo tratáramos
+            // como pulsación, el botón y los cascos se desfasarían. El botón de la pantalla usa TogglePfl.
+            case "pfl": deck.Pfl = e.Pressed; break;
             case "scratch" when e.Pressed: deck.ToggleScratchMode(); break;
             case "load" when e.Pressed: _ = LoadSelectedAsync(id); break;
             case "jog": deck.Jog(e.Delta); break;
@@ -177,6 +183,15 @@ public sealed class DjEngine : IDisposable
         if (ReferenceEquals(other.Leader, deck)) other.Unsync(); // el que te seguía pasa a mandar
         deck.SyncTo(other);
         Notify($"Deck {deck.Name} en sync con {other.Name}: {other.EffectiveBpm:0.0} BPM");
+        RefreshLeds();
+    }
+
+    /// <summary>Botón PFL de la pantalla: alterna el estado real del deck (la única fuente de verdad).</summary>
+    public void TogglePfl(string id) => SetPfl(id, !DeckFor(id).Pfl);
+
+    public void SetPfl(string id, bool on)
+    {
+        DeckFor(id).Pfl = on;
         RefreshLeds();
     }
 
@@ -260,6 +275,50 @@ public sealed class DjEngine : IDisposable
         await LoadAsync(deckId, path);
     }
 
+    /// <summary>
+    /// Carga un archivo soltado sobre el deck (arrastrado desde la biblioteca o desde el Explorador). Si viene de
+    /// fuera de la biblioteca, se añade con sus etiquetas para que su BPM, tonalidad y cue también se guarden.
+    /// Como con LOAD, un deck que está sonando no se pisa.
+    /// </summary>
+    public async Task<bool> LoadFileAsync(string deckId, string path)
+    {
+        if (!TrackLibrary.IsAudioFile(path))
+        {
+            Notify($"«{Path.GetFileName(path)}» no es un archivo de audio (MP3, WAV, FLAC, M4A…).");
+            return false;
+        }
+        var deck = DeckFor(deckId);
+        if (deck.IsPlaying)
+        {
+            Notify($"Deck {deck.Name} está sonando: páralo antes de soltar otra pista.");
+            return false;
+        }
+        if (Library.Find(path) is null)
+        {
+            TrackTags? tags = null;
+            if (TagReader is { } reader)
+            {
+                try
+                {
+                    tags = reader.Read(path);
+                }
+                catch (Exception)
+                {
+                    // sin etiquetas: el título sale del nombre del archivo
+                }
+            }
+            var file = new FileInfo(path);
+            Library.Update(path, t =>
+            {
+                var added = file.Exists ? t with { FileSize = file.Length, Modified = file.LastWriteTimeUtc } : t;
+                return tags is null ? added : added.WithTags(tags);
+            });
+        }
+        Library.Select(path);
+        await LoadAsync(deckId, path).ConfigureAwait(false);
+        return deck.Track?.Path == path;
+    }
+
     public async Task LoadAsync(string deckId, string path)
     {
         var deck = DeckFor(deckId);
@@ -307,7 +366,9 @@ public sealed class DjEngine : IDisposable
         }
         catch (Exception ex)
         {
-            Notify($"No se pudo cargar {TrackLibrary.TitleOf(path)}: {ex.Message}");
+            // La pista que había sigue en el deck (Load solo se llama si la decodificación fue bien).
+            var keeps = deck.Track is { } current ? $" Sigue cargada «{current.Title}»." : "";
+            Notify($"Deck {deck.Name}: no se pudo cargar «{title}». {ex.Message}{keeps}");
         }
         finally
         {
@@ -387,6 +448,9 @@ public sealed class DjEngine : IDisposable
         }
         _controller!.SetLed(id, on);
     }
+
+    /// <summary>Muestra un aviso en pantalla (por ejemplo, algo que se soltó sobre un deck y no se reconoce).</summary>
+    public void Report(string message) => Notify(message);
 
     private void Notify(string message)
     {

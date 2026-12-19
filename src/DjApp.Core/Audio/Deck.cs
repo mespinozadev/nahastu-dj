@@ -91,8 +91,10 @@ public sealed class Deck
     public double TrebleKnob { get; set; } = 0.5;
     public double BassKnob { get; set; } = 0.5;
 
-    /// <summary>Enviar este deck a los auriculares.</summary>
-    public bool Pfl { get; set; }
+    /// <summary>
+    /// Enviar este deck a los auriculares. Empieza encendido, como los botones PFL de la Party Mix al arrancar.
+    /// </summary>
+    public bool Pfl { get; set; } = true;
 
     public bool IsLoaded { get { lock (_gate) return _track is not null; } }
     public bool IsPlaying { get { lock (_gate) return _playing; } }

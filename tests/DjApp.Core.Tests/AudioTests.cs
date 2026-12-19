@@ -247,6 +247,7 @@ public class MixerTests
         var m = WithConstantDecks(0.2f, 0.3f);
         m.Crossfader = 0; // master: solo A
         m.DeckB.Volume = 0;
+        m.DeckA.Pfl = false;
         m.DeckB.Pfl = true; // auriculares: solo B, aunque su fader esté abajo
         m.HeadMix = 0;
 
@@ -256,6 +257,23 @@ public class MixerTests
         Assert.Equal(0.2f, buf[0], 5); // master L
         Assert.Equal(0.3f, buf[2], 5); // auriculares L
         Assert.Equal(0.3f, buf[3], 5); // auriculares R
+    }
+
+    [Fact]
+    public void Both_decks_start_in_the_headphones_like_the_party_mix()
+    {
+        var m = WithConstantDecks(0.2f, 0.3f);
+        m.HeadMix = 0;
+        Assert.True(m.DeckA.Pfl);
+        Assert.True(m.DeckB.Pfl);
+
+        var buf = new float[2 * 4];
+        m.Render(buf, 2, 4);
+        Assert.Equal(0.5f, buf[2], 5); // los dos en los cascos desde el principio
+
+        m.DeckA.Pfl = false;
+        m.Render(buf, 2, 4);
+        Assert.Equal(0.3f, buf[2], 5); // apagar A en el PFL lo quita de verdad de los cascos
     }
 
     [Fact]
@@ -322,6 +340,17 @@ public class PartyMixDefaultsTests
         Assert.Equal(expected, e!.Value.ControlId);
     }
 
+    [Theory]
+    [InlineData(0x81, 0x1B, 0x00, false)] // note off: el PFL de B se apaga
+    [InlineData(0x91, 0x1B, 0x00, false)] // note on con velocidad 0: también apagado
+    [InlineData(0x91, 0x1B, 0x7F, true)]
+    public void Pfl_switch_message_carries_its_state(int status, int number, int value, bool on)
+    {
+        var e = Resolver.Resolve(MidiMessage.FromBytes((byte)status, (byte)number, (byte)value));
+        Assert.Equal("deck.b.pfl", e!.Value.ControlId);
+        Assert.Equal(on, e.Value.Pressed);
+    }
+
     [Fact]
     public void Jog_wheel_turns_are_relative()
     {
@@ -362,6 +391,46 @@ public class DjEngineTests
 
     private static DjEngine Engine(ITrackDecoder? decoder = null) =>
         new(new Mixer(TestAudio.Rate), new TrackLibrary(["Cumbia.mp3", "Salsa.mp3"]), decoder ?? new FakeDecoder());
+
+    private static readonly MappingResolver PartyMix = new(PartyMixDefaults.Mapping);
+
+    private static void Midi(DjEngine e, int status, int number, int value) =>
+        e.Handle(PartyMix.Resolve(MidiMessage.FromBytes((byte)status, (byte)number, (byte)value))!.Value);
+
+    [Fact]
+    public void Pfl_follows_the_party_mix_switch_without_toggling_twice()
+    {
+        using var e = Engine();
+        Assert.True(e.Mixer.DeckA.Pfl); // la mesa arranca con los dos PFL encendidos
+        Assert.True(e.Mixer.DeckB.Pfl);
+
+        Midi(e, 0x80, 0x1B, 0x00); // apagar A en la mesa (note off)
+        Assert.False(e.Mixer.DeckA.Pfl);
+        Assert.True(e.Mixer.DeckB.Pfl);
+
+        Midi(e, 0x90, 0x1B, 0x7F); // encenderlo otra vez (note on)
+        Assert.True(e.Mixer.DeckA.Pfl);
+        Midi(e, 0x90, 0x1B, 0x7F); // un note on repetido no lo vuelve a apagar
+        Assert.True(e.Mixer.DeckA.Pfl);
+
+        Midi(e, 0x80, 0x1B, 0x00);
+        Midi(e, 0x80, 0x1B, 0x00); // ni un note off repetido lo enciende
+        Assert.False(e.Mixer.DeckA.Pfl);
+    }
+
+    [Fact]
+    public void Pfl_screen_button_toggles_the_real_state_and_the_switch_wins_afterwards()
+    {
+        using var e = Engine();
+        e.TogglePfl("b");
+        Assert.False(e.Mixer.DeckB.Pfl);
+        e.TogglePfl("b");
+        Assert.True(e.Mixer.DeckB.Pfl);
+
+        e.TogglePfl("b"); // apagado desde la pantalla…
+        Midi(e, 0x91, 0x1B, 0x7F); // …y la mesa lo enciende: manda lo que dice la mesa
+        Assert.True(e.Mixer.DeckB.Pfl);
+    }
 
     [Fact]
     public async Task Browse_and_load_puts_selected_track_on_the_deck()
@@ -405,6 +474,27 @@ public class DjEngineTests
     }
 
     [Fact]
+    public async Task Failed_replacement_keeps_the_previous_track_on_deck_b()
+    {
+        using var e = Engine(new PickyDecoder());
+        await e.LoadAsync("b", "Salsa.mp3");
+        await e.LoadAsync("b", "Roto.m4a");
+        Assert.Equal("Salsa", e.Mixer.DeckB.Status().Title);
+        Assert.False(e.Mixer.DeckB.IsLoading);
+        Assert.Contains("no se pudo cargar", e.Notice);
+        Assert.Contains("Sigue cargada «Salsa»", e.Notice);
+    }
+
+    /// <summary>Falla con los .m4a, como Media Foundation con un archivo que no reconoce.</summary>
+    private sealed class PickyDecoder : ITrackDecoder
+    {
+        public Task<AudioTrack> DecodeAsync(string path, int sampleRate, CancellationToken ct = default) =>
+            path.EndsWith(".m4a")
+                ? Task.FromException<AudioTrack>(new NotSupportedException("Windows no reconoce el contenido."))
+                : new FakeDecoder().DecodeAsync(path, sampleRate, ct);
+    }
+
+    [Fact]
     public void Faders_reach_the_mixer()
     {
         using var e = Engine();
@@ -414,5 +504,62 @@ public class DjEngineTests
         Assert.Equal(0.25, e.Mixer.Crossfader);
         Assert.Equal(0.6, e.Mixer.DeckA.Volume);
         Assert.True(e.Mixer.DeckB.Pfl);
+    }
+}
+
+public class WaveformTests
+{
+    [Fact]
+    public void Peaks_and_lows_per_bin()
+    {
+        // 1 s de silencio, 1 s de agudo (2 kHz) y 1 s de grave (50 Hz), a 8 kHz.
+        const int rate = 8000;
+        var s = new float[rate * 3 * 2];
+        for (var i = 0; i < rate; i++)
+        {
+            var hi = (float)(0.8 * Math.Sin(2 * Math.PI * 2000 * i / rate));
+            var lo = (float)(0.8 * Math.Sin(2 * Math.PI * 50 * i / rate));
+            s[(rate + i) * 2] = s[(rate + i) * 2 + 1] = hi;
+            s[(2 * rate + i) * 2] = s[(2 * rate + i) * 2 + 1] = lo;
+        }
+        var w = Waveform.From(new AudioTrack("t", "t.wav", s, rate), binsPerSecond: 100);
+
+        Assert.Equal(300, w.Count);
+        Assert.Equal(100, w.BinsPerSecond);
+        Assert.Equal(0, w.Peaks[50]);
+        Assert.Equal(0.8, w.Peaks[150], 2);
+        Assert.True(w.Lows[150] < 0.05, $"agudo en graves: {w.Lows[150]}");
+        Assert.True(w.Lows[250] > 0.6, $"grave en graves: {w.Lows[250]}");
+        Assert.Equal(150, w.BinAt(1.5));
+
+        var (peaks, lows) = w.Overview(3);
+        Assert.Equal([0f, 0.8f, 0.8f], peaks.Select(p => (float)Math.Round(p, 2)));
+        Assert.True(lows[2] > lows[1]);
+    }
+
+    [Fact]
+    public void Empty_track_gives_empty_overview()
+    {
+        Assert.Empty(Waveform.Empty.Overview(10).Peaks);
+    }
+}
+
+public class MixerMeterTests
+{
+    [Fact]
+    public void Peaks_are_taken_pre_fader_per_channel_and_post_mix_on_master()
+    {
+        var mixer = new Mixer(TestAudio.Rate);
+        mixer.DeckA.Load(TestAudio.Constant(1000, 0.5f));
+        mixer.DeckA.PlayPause();
+        mixer.DeckA.Volume = 0.5; // el fader baja el master, no el medidor del canal
+        var buf = new float[100 * 2];
+        mixer.Render(buf, 100, 2);
+
+        var p = mixer.TakePeaks();
+        Assert.Equal(0.5f, p.A, 3);
+        Assert.Equal(0f, p.B);
+        Assert.Equal(0.5f * 0.25f * 0.64f, p.Master, 3); // vol 0,5² · master 0,8²
+        Assert.Equal(default, mixer.TakePeaks()); // leer los pone a cero
     }
 }
