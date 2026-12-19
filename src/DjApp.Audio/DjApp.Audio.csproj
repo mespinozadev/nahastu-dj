@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Audio para Windows: decodificación de MP3/WAV/FLAC y salida WASAPI con NAudio. -->
+  <!-- Audio para Windows: decodificación de MP3/WAV/FLAC y salida WASAPI con NAudio; keylock con SoundTouch. -->
   <ItemGroup>
     <PackageReference Include="NAudio" Version="2.2.1" />
+    <PackageReference Include="SoundTouch.Net" Version="2.3.2" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\DjApp.Core\DjApp.Core.csproj" />
