@@ -12,6 +12,11 @@ namespace DjApp.Core.Engine;
 /// SYNC (pulsar y soltar) = activar o quitar el sync con el otro deck ·
 /// mantener SYNC y girar el jog = mover la rejilla de beats ·
 /// pad 1 = keylock · pad 2 = BPM ÷2 · pad 3 = BPM ×2 · pad 4 = poner un beat aquí.
+///
+/// Fase 5 (biblioteca): girar el encoder = elegir pista · pulsarlo = cambiar de vista (biblioteca, siguientes,
+/// sugeridas, crates) · mantenerlo pulsado y girar = saltar de 10 en 10 · LOAD en un deck parado = cargar ·
+/// LOAD en un deck que suena = mandar la pista a "siguientes". El BPM, la rejilla, la tonalidad y el cue se
+/// guardan en la biblioteca: la segunda vez que cargas una pista no se vuelve a analizar.
 /// </summary>
 public sealed class DjEngine : IDisposable
 {
@@ -21,6 +26,11 @@ public sealed class DjEngine : IDisposable
     private readonly ControllerService? _controller;
     private readonly ITrackDecoder _decoder;
     private readonly Func<AudioTrack, CancellationToken, BeatGrid?> _analyzer;
+    private readonly Func<AudioTrack, CancellationToken, MusicalKey?> _keyAnalyzer;
+    private readonly Dictionary<string, bool> _playCounted = new(StringComparer.Ordinal);
+    private bool _browseHeld;
+    private bool _browseTurned;
+    private string? _lastPlayed;
     private readonly Dictionary<string, bool> _syncHeld = new(StringComparer.Ordinal);
     private readonly Dictionary<string, bool> _gridEdited = new(StringComparer.Ordinal);
     private readonly Dictionary<string, bool> _leds = new(StringComparer.Ordinal);
@@ -28,13 +38,17 @@ public sealed class DjEngine : IDisposable
     private readonly object _gate = new();
 
     /// <param name="analyzer">Calcula la rejilla de una pista; por defecto <see cref="BeatDetector"/>.</param>
+    /// <param name="keyAnalyzer">Calcula la tonalidad; por defecto <see cref="KeyDetector"/>.</param>
     public DjEngine(Mixer mixer, TrackLibrary library, ITrackDecoder decoder, ControllerService? controller = null,
-        Func<AudioTrack, CancellationToken, BeatGrid?>? analyzer = null)
+        Func<AudioTrack, CancellationToken, BeatGrid?>? analyzer = null,
+        Func<AudioTrack, CancellationToken, MusicalKey?>? keyAnalyzer = null)
     {
         Mixer = mixer;
         Library = library;
+        Library.ReferenceProvider = SuggestionReference;
         _decoder = decoder;
         _analyzer = analyzer ?? ((track, ct) => BeatDetector.Detect(track, MinBpm, ct));
+        _keyAnalyzer = keyAnalyzer ?? KeyDetector.Detect;
         _controller = controller;
         if (_controller is not null) _controller.ControlChanged += Handle;
     }
@@ -69,7 +83,18 @@ public sealed class DjEngine : IDisposable
             case "master.gain": Mixer.MasterGain = e.Value; break;
             case "master.head_gain": Mixer.HeadGain = e.Value; break;
             case "master.head_mix": Mixer.HeadMix = e.Value; break;
-            case "browse.encoder": Library.Move(Math.Sign(e.Delta)); break;
+            case "browse.encoder":
+                Library.Move(Math.Sign(e.Delta) * (_browseHeld ? 10 : 1));
+                _browseTurned |= _browseHeld;
+                break;
+            case "browse.push" when e.Pressed:
+                _browseHeld = true;
+                _browseTurned = false;
+                break;
+            case "browse.push":
+                if (_browseHeld && !_browseTurned) Notify($"Vista: {Library.NextView().Label}");
+                _browseHeld = false;
+                break;
         }
     }
 
@@ -79,8 +104,10 @@ public sealed class DjEngine : IDisposable
         switch (control)
         {
             case "play" when e.Pressed:
-                if (!deck.IsPlaying) deck.RequestAlign(); // en sync, arranca ya cuadrado con el otro deck
+                var starting = !deck.IsPlaying;
+                if (starting) deck.RequestAlign(); // en sync, arranca ya cuadrado con el otro deck
                 deck.PlayPause();
+                if (starting && deck.IsPlaying) Started(id, deck);
                 break;
             case "sync" when e.Pressed:
                 _syncHeld[id] = true;
@@ -93,6 +120,7 @@ public sealed class DjEngine : IDisposable
                 if (deck.Grid is null) break;
                 deck.ShiftGrid(e.Delta * GridSecondsPerTick);
                 _gridEdited[id] = true;
+                SaveGrid(deck);
                 Notify($"Deck {deck.Name}: rejilla movida a {deck.Grid!.Anchor * 1000:0} ms");
                 break;
             case "pad1" when e.Pressed: ToggleKeylock(id); break;
@@ -100,9 +128,14 @@ public sealed class DjEngine : IDisposable
             case "pad3" when e.Pressed: ScaleBpm(id, 2); break;
             case "pad4" when e.Pressed:
                 deck.SetBeatHere();
+                SaveGrid(deck);
                 if (deck.Grid is not null) Notify($"Deck {deck.Name}: beat puesto en {deck.PositionSeconds:0.00} s");
                 break;
-            case "cue" when e.Pressed: deck.CuePressed(); break;
+            case "cue" when e.Pressed:
+                var cueBefore = deck.CueSeconds;
+                deck.CuePressed();
+                if (deck.Track is { } cued && Math.Abs(deck.CueSeconds - cueBefore) > 1e-6) Library.SaveCue(cued.Path, deck.CueSeconds);
+                break;
             case "cue": deck.CueReleased(); break;
             case "pfl" when e.Pressed: deck.Pfl = !deck.Pfl; break;
             case "scratch" when e.Pressed: deck.ToggleScratchMode(); break;
@@ -159,16 +192,69 @@ public sealed class DjEngine : IDisposable
     {
         var deck = DeckFor(id);
         deck.ScaleBpm(factor);
+        SaveGrid(deck);
         if (deck.Grid is { } g) Notify($"Deck {deck.Name}: BPM corregido a {g.Bpm:0.00}");
     }
 
-    /// <summary>Carga en el deck la pista seleccionada en la biblioteca. Si el deck está sonando, no hace nada.</summary>
+    private void SaveGrid(Deck deck)
+    {
+        if (deck.Track is { } track && deck.Grid is { } grid) Library.SaveGrid(track.Path, grid);
+    }
+
+    /// <summary>El deck empezó a sonar: cuenta la reproducción (una vez por carga) y actualiza las sugerencias.</summary>
+    private void Started(string id, Deck deck)
+    {
+        _lastPlayed = id;
+        if (deck.Track is { } track && !_playCounted.GetValueOrDefault(id))
+        {
+            _playCounted[id] = true;
+            Library.MarkPlayed(track.Path);
+        }
+        Library.RefreshSuggestions();
+    }
+
+    /// <summary>
+    /// Con qué comparar las sugerencias: el deck que se oye (si suenan los dos, el que más se oye según volumen
+    /// y crossfader); si no suena ninguno, el último que sonó o el que tenga pista.
+    /// </summary>
+    public SuggestionReference? SuggestionReference()
+    {
+        var a = Mixer.DeckA;
+        var b = Mixer.DeckB;
+        Deck? pick = (a.IsPlaying, b.IsPlaying) switch
+        {
+            (true, false) => a,
+            (false, true) => b,
+            (true, true) => a.Volume * (1 - Mixer.Crossfader) >= b.Volume * Mixer.Crossfader ? a : b,
+            _ => _lastPlayed is { } last && DeckFor(last).IsLoaded ? DeckFor(last) : a.IsLoaded ? a : b.IsLoaded ? b : null
+        };
+        if (pick?.Track is not { } track) return null;
+        var info = Library.Find(track.Path);
+        return new SuggestionReference(track.Path, pick.EffectiveBpm ?? info?.Bpm, info?.Key);
+    }
+
+    /// <summary>Tonalidad de la pista cargada en el deck, si se conoce.</summary>
+    public MusicalKey? KeyOf(string deckId) => DeckFor(deckId).Track is { } t ? Library.Find(t.Path)?.Key : null;
+
+    /// <summary>
+    /// Carga en el deck la pista seleccionada en la biblioteca. Si el deck está sonando, la manda a "siguientes"
+    /// para no cortar la música.
+    /// </summary>
     public async Task LoadSelectedAsync(string deckId)
     {
         var path = Library.Selected;
         if (path is null)
         {
-            Notify("La biblioteca está vacía: revisa la carpeta de música.");
+            Notify(Library.TotalCount == 0 ? "La biblioteca está vacía: revisa la carpeta de música." : "No hay ninguna pista en esta vista.");
+            return;
+        }
+        var deck = DeckFor(deckId);
+        if (deck.IsPlaying)
+        {
+            var title = Library.Find(path)?.Title ?? TrackLibrary.TitleOf(path);
+            Notify(Library.Enqueue(path)
+                ? $"Deck {deck.Name} está sonando: «{title}» va a Siguientes ({Library.Queue.Count})."
+                : $"Deck {deck.Name} está sonando y «{title}» ya está en Siguientes.");
             return;
         }
         await LoadAsync(deckId, path);
@@ -191,16 +277,30 @@ public sealed class DjEngine : IDisposable
             _loads[deckId] = cts;
         }
 
+        var info = Library.Find(path);
+        var title = info?.Title ?? TrackLibrary.TitleOf(path);
         deck.IsLoading = true;
-        Notify($"Cargando en deck {deck.Name}: {TrackLibrary.TitleOf(path)}…");
+        Notify($"Cargando en deck {deck.Name}: {title}…");
         try
         {
             var track = await _decoder.DecodeAsync(path, Mixer.SampleRate, cts.Token).ConfigureAwait(false);
             if (cts.IsCancellationRequested) return;
             deck.Load(track);
+            _playCounted[deckId] = false;
+            if (info?.CuePoint is > 0 and var cue) deck.SetCue(cue);
             deck.IsLoading = false;
-            Notify($"Deck {deck.Name}: {track.Title} ({track.Duration:m\\:ss}) · calculando BPM…");
-            await AnalyzeAsync(deck, track, cts.Token).ConfigureAwait(false);
+            Library.Dequeue(path); // ya no está "por pinchar"
+            if (info?.Grid is { } saved)
+            {
+                deck.SetGrid(saved);
+                Notify($"Deck {deck.Name}: {title} ({track.Duration:m\\:ss}) · {saved.Bpm:0.00} BPM (guardado)");
+            }
+            else
+            {
+                Notify($"Deck {deck.Name}: {title} ({track.Duration:m\\:ss}) · calculando BPM…");
+            }
+            Library.RefreshSuggestions();
+            await AnalyzeAsync(deck, track, info, cts.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -221,21 +321,43 @@ public sealed class DjEngine : IDisposable
         }
     }
 
-    private async Task AnalyzeAsync(Deck deck, AudioTrack track, CancellationToken ct)
+    /// <summary>
+    /// Calcula lo que falte (rejilla y tonalidad) y lo guarda en la biblioteca. Lo que ya estaba guardado
+    /// no se recalcula.
+    /// </summary>
+    private async Task AnalyzeAsync(Deck deck, AudioTrack track, TrackInfo? info, CancellationToken ct)
     {
-        deck.IsAnalyzing = true;
-        try
+        var title = info?.Title ?? track.Title;
+        var grid = info?.Grid;
+        if (grid is null)
         {
-            var grid = await Task.Run(() => _analyzer(track, ct), ct).ConfigureAwait(false);
-            if (ct.IsCancellationRequested || !ReferenceEquals(deck.Track, track)) return;
-            deck.SetGrid(grid);
-            Notify(grid is null
-                ? $"Deck {deck.Name}: {track.Title} · sin BPM claro (sin sync en esta pista)"
-                : $"Deck {deck.Name}: {track.Title} · {grid.Bpm:0.00} BPM");
+            deck.IsAnalyzing = true;
+            try
+            {
+                grid = await Task.Run(() => _analyzer(track, ct), ct).ConfigureAwait(false);
+                if (ct.IsCancellationRequested || !ReferenceEquals(deck.Track, track)) return;
+                deck.SetGrid(grid);
+                Notify(grid is null
+                    ? $"Deck {deck.Name}: {title} · sin BPM claro (sin sync en esta pista)"
+                    : $"Deck {deck.Name}: {title} · {grid.Bpm:0.00} BPM");
+            }
+            finally
+            {
+                if (ReferenceEquals(deck.Track, track)) deck.IsAnalyzing = false;
+            }
         }
-        finally
+
+        MusicalKey? key = null;
+        if (info?.Key is null)
         {
-            if (ReferenceEquals(deck.Track, track)) deck.IsAnalyzing = false;
+            key = await Task.Run(() => _keyAnalyzer(track, ct), ct).ConfigureAwait(false);
+            if (ct.IsCancellationRequested) return;
+        }
+
+        if (info?.Grid is null || key is not null)
+        {
+            Library.SaveAnalysis(info?.Path ?? track.Path, grid, key);
+            Library.RefreshSuggestions();
         }
     }
 

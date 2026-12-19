@@ -6,6 +6,8 @@ App de DJ propia en .NET 10 que reemplaza a Serato con la Numark Party Mix.
 - **Fase 2**: dos decks que suenan, mezclados desde la mesa. ← ya puedes pinchar
 - Fase 3 (auriculares) va incluida si tu tarjeta tiene 4 canales, como la de la Party Mix.
 - **Fase 4**: BPM al cargar, botón Sync y keylock.
+- **Fase 5**: biblioteca con etiquetas, búsqueda, crates, cola de "siguientes", sugerencias, y BPM, tonalidad y cue
+  guardados en SQLite.
 
 ## Requisitos
 
@@ -25,7 +27,9 @@ de la Party Mix (tomado del mapeo de código abierto de Mixxx).
 | En la mesa | Qué hace |
 | --- | --- |
 | Encoder del navegador | Elegir pista |
-| LOAD de cada deck | Cargar la pista elegida (solo con el deck parado) |
+| Pulsar el encoder | Cambiar de vista: Biblioteca → Siguientes → Sugeridas → cada crate |
+| Mantener el encoder pulsado + girar | Saltar de 10 en 10 |
+| LOAD de cada deck | Cargar la pista elegida. Con el deck sonando, la manda a "Siguientes" |
 | Play | Play / pausa |
 | Cue | Sonando: vuelve al cue y pausa. Parado: marca el cue y lo previsualiza mientras lo mantienes |
 | Jog | Sonando: acelera o frena para cuadrar. Parado: busca dentro de la pista |
@@ -44,6 +48,27 @@ El BPM se calcula solo al cargar la pista (unos 0,2 s) y se muestra entre 80 y 1
 Si tu música va en otro rango, cámbialo con `--bpm-min 70` (70-140). Al quitar el sync la velocidad no salta:
 se queda fija hasta que el fader de pitch pasa por ella.
 
+### Biblioteca
+
+La primera vez escanea tu música en segundo plano (puedes ir pinchando mientras) y lee las etiquetas; las veces
+siguientes solo mira los archivos nuevos o cambiados. Todo se guarda en `%LOCALAPPDATA%\Nahastu\biblioteca.db`
+(otra ruta con `--db archivo.db`; `--db no` para no guardar nada): el BPM, la rejilla, la tonalidad y el cue de
+cada pista se calculan una sola vez, y los ajustes de rejilla a mano se recuerdan. Varias carpetas: repite `--music`.
+
+| En el teclado | Qué hace |
+| --- | --- |
+| `/` | Buscar al vuelo. Palabras sueltas (sin tildes ni mayúsculas) y filtros: `bpm:95`, `bpm:90-100`, `genero:salsa`, `artista:"grupo niche"`, `tono:8A`, `tono:8A+` (las que casan con 8A), `año:1998`. Enter deja la búsqueda, Esc la quita |
+| `Tab` | Cambiar de vista (como pulsar el encoder) |
+| `S` | Cambiar el orden: título, artista, BPM, tonalidad, género, recientes |
+| `+` | Añadir la pista a "Siguientes" |
+| `<` / `>` | Subir o bajar la pista en "Siguientes" |
+| `C` | Añadir la pista a un crate (escribe el nombre; si no existe, se crea) |
+| `Supr` | Quitarla de "Siguientes" o del crate que estás viendo |
+
+**Sugeridas** muestra las pistas que casan con lo que suena (tempo a menos de un 8 %, contando el doble y la mitad,
+y tonalidad compatible en la rueda Camelot); lo que ya pinchaste en la sesión sale en gris y al final. La tonalidad
+se lee de las etiquetas si la traen (Serato, Mixed In Key) o se calcula al cargar la pista.
+
 Al arrancar, mueve una vez cada fader y perilla: la mesa no avisa de su posición hasta que los tocas.
 
 Opciones: `--audio "texto"` elige la tarjeta, `--latency 20` baja la latencia, `--keylock` arranca con keylock
@@ -53,8 +78,9 @@ en los dos decks, `--devices` lista tarjetas y MIDI. En el teclado: `Q`/`W` sync
 
 | Proyecto | Qué hace |
 | --- | --- |
-| `src/DjApp.Core` | Sin dependencias. MIDI y mapeos, decks, EQ, mezclador, BPM y sync, biblioteca y `DjEngine` |
+| `src/DjApp.Core` | Sin dependencias. MIDI y mapeos, decks, EQ, mezclador, BPM, tonalidad y sync, biblioteca (búsqueda, crates, cola, sugerencias) y `DjEngine` |
 | `src/DjApp.Midi` | Conexión MIDI con Windows (winmm), con reconexión automática |
+| `src/DjApp.Library` | Biblioteca guardada en SQLite y lectura de etiquetas con TagLib# |
 | `src/DjApp.Audio` | Decodificación (MP3, WAV, FLAC…) y salida WASAPI con NAudio; keylock con SoundTouch.Net |
 | `src/DjApp.Player` | La app: pantalla de consola con los dos decks y la biblioteca |
 | `tools/DjApp.MidiLab` | Diagnóstico de la mesa: `list`, `monitor`, `leds`, `learn` |
@@ -62,6 +88,6 @@ en los dos decks, `--devices` lista tarjetas y MIDI. En el teclado: `Q`/`W` sync
 
 ## Siguientes fases
 
-5. Biblioteca con búsqueda (y guardar el BPM para no recalcularlo) · 6. Interfaz Avalonia con formas de onda
+6. Interfaz Avalonia con formas de onda (tres diseños para elegir: cabina clásica, ondas verticales y modo escenario)
 
 El plan completo, con lo que ya está hecho y lo que falta en cada fase, está en [docs/PLAN.md](docs/PLAN.md).

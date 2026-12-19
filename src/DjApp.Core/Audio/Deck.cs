@@ -183,6 +183,23 @@ public sealed class Deck
 
     public double PositionSeconds { get { lock (_gate) return _position / _sampleRate; } }
 
+    /// <summary>Punto de cue en segundos.</summary>
+    public double CueSeconds { get { lock (_gate) return _cue / _sampleRate; } }
+
+    /// <summary>
+    /// Pone el cue guardado de la pista. Si el deck está parado, salta a él (como Serato al cargar una pista
+    /// que ya tenía cue).
+    /// </summary>
+    public void SetCue(double seconds)
+    {
+        lock (_gate)
+        {
+            if (_track is null) return;
+            _cue = Math.Clamp(seconds * _sampleRate, 0, _track.FrameCount - 1);
+            if (!_playing) SeekLocked(_cue);
+        }
+    }
+
     /// <summary>
     /// Sigue el tempo de <paramref name="leader"/> y, en el siguiente bloque de audio, alinea el beat con él.
     /// Si este deck no tiene BPM, o el líder tampoco, devuelve false y no cambia nada.

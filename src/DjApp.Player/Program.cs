@@ -5,12 +5,14 @@ using DjApp.Core.Audio;
 using DjApp.Core.Controls;
 using DjApp.Core.Engine;
 using DjApp.Core.Library;
+using DjApp.Library;
 using DjApp.Midi.WinMm;
 
 namespace DjApp.Player;
 
 /// <summary>
-/// Pinchar de verdad: dos decks que suenan, controlados desde la Party Mix, con BPM, sync y keylock (fase 4).
+/// Pinchar de verdad: dos decks que suenan, controlados desde la Party Mix, con BPM, sync y keylock (fase 4)
+/// y la biblioteca musical con búsqueda, crates, cola de "siguientes" y sugerencias (fase 5).
 /// La pantalla es de consola por ahora; la interfaz con formas de onda llega en la fase 6.
 /// </summary>
 public static class Program
@@ -46,7 +48,8 @@ public static class Program
 }
 
 internal sealed record Options(
-    string MusicFolder,
+    IReadOnlyList<string> MusicFolders,
+    string? DbPath,
     string AudioDevice,
     string? MidiDevice,
     string? MapPath,
@@ -63,7 +66,10 @@ internal sealed record Options(
 
           dotnet run --project src/DjApp.Player -- [opciones]
 
-          --music "carpeta"      Carpeta con tus MP3 (por defecto, tu carpeta Música)
+          --music "carpeta"      Carpeta con tus MP3 (por defecto, tu carpeta Música). Se puede repetir
+                                 para usar varias carpetas
+          --db archivo.db        Base de datos de la biblioteca (por defecto %LOCALAPPDATA%\Nahastu\biblioteca.db);
+                                 --db no = no guardar nada (como en la fase 4)
           --audio "texto"        Parte del nombre de la tarjeta de audio (por defecto "Party Mix";
                                  si no la encuentra, usa la salida por defecto de Windows)
           --midi "texto"         Parte del nombre MIDI de la mesa (por defecto "Party Mix")
@@ -74,6 +80,10 @@ internal sealed record Options(
           --keylock              Arranca con el keylock puesto en los dos decks (el pitch no cambia el tono)
           --bpm-min 80           BPM más bajo que se muestra; el más alto es el doble (80 → 80-160)
           --devices              Lista tarjetas de audio y dispositivos MIDI y sale
+
+        Biblioteca: gira el encoder para elegir · púlsalo para cambiar de vista (biblioteca, siguientes,
+        sugeridas, crates) · mantenlo pulsado y gira para saltar de 10 en 10 · LOAD carga en el deck;
+        si el deck está sonando, la pista va a "siguientes".
 
         En la mesa: SYNC = sincronizar con el otro deck (otra vez = quitar) · mantener SYNC y girar el jog =
         mover la rejilla · pad 1 = keylock · pad 2 = BPM ÷2 · pad 3 = BPM ×2 · pad 4 = poner un beat aquí.
@@ -89,8 +99,12 @@ internal sealed record Options(
             return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
         }
 
+        var music = args.Select((a, i) => (a, i)).Where(x => x.a == "--music" && x.i + 1 < args.Length).Select(x => args[x.i + 1]).ToList();
+        if (music.Count == 0) music.Add(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic));
+
         return new Options(
-            Value("--music") ?? Environment.GetFolderPath(Environment.SpecialFolder.MyMusic),
+            music,
+            Value("--db"),
             Value("--audio") ?? PartyMixDefaults.DeviceMatch,
             Value("--midi"),
             Value("--map"),
@@ -124,8 +138,9 @@ internal static class Player
             ? ControllerMapping.Load(path)
             : PartyMixDefaults.Mapping;
 
-        Console.WriteLine($"Escaneando {options.MusicFolder}…");
-        var library = TrackLibrary.Scan(options.MusicFolder);
+        using var store = options.DbPath is "no" or "none" ? null : OpenStore(options.DbPath ?? SqliteTrackStore.DefaultPath);
+        using var library = new TrackLibrary(store, options.MusicFolders);
+        var scan = new LibraryScan(library, options.MusicFolders);
 
         using var output = new WasapiAudioOutput(options.AudioDevice, options.LatencyMs);
         var mixer = new Mixer(output.SampleRate, rate => new SoundTouchStretcher(rate));
@@ -142,15 +157,17 @@ internal static class Player
 
         output.Start(mixer);
         controller.Start();
+        scan.Start();
 
-        var screen = new Screen(engine, output, midi, mapping, options.MusicFolder);
+        var keyboard = new Keyboard(engine);
+        var screen = new Screen(engine, output, midi, mapping, scan, keyboard, store);
         Console.CursorVisible = false;
         Console.Clear();
         try
         {
             while (true)
             {
-                if (Console.KeyAvailable && !HandleKey(Console.ReadKey(intercept: true), engine)) break;
+                if (Console.KeyAvailable && !keyboard.Handle(Console.ReadKey(intercept: true))) break;
                 engine.RefreshLeds();
                 screen.Draw();
                 Thread.Sleep(50);
@@ -158,6 +175,7 @@ internal static class Player
         }
         finally
         {
+            scan.Stop();
             Console.CursorVisible = true;
             Console.Clear();
         }
@@ -166,16 +184,107 @@ internal static class Player
         return 0;
     }
 
-    /// <summary>Teclado por si quieres probar sin la mesa. Devuelve false para salir.</summary>
-    private static bool HandleKey(ConsoleKeyInfo key, DjEngine engine)
+    private static SqliteTrackStore? OpenStore(string path)
     {
+        try
+        {
+            return new SqliteTrackStore(path);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"No se pudo abrir la biblioteca en {path}: {ex.Message}. Sigo sin guardar nada.");
+            Thread.Sleep(2000);
+            return null;
+        }
+    }
+}
+
+/// <summary>Escanea las carpetas de música en segundo plano mientras ya puedes pinchar con lo que estaba guardado.</summary>
+internal sealed class LibraryScan(TrackLibrary library, IReadOnlyList<string> folders)
+{
+    private readonly CancellationTokenSource _cts = new();
+    private Task? _task;
+
+    public string Status { get; private set; } = "";
+    public bool Running => _task is { IsCompleted: false };
+
+    public void Start() => _task = Task.Run(() =>
+    {
+        var reader = new TagLibTagReader();
+        int files = 0, added = 0, updated = 0, missing = 0;
+        foreach (var folder in folders)
+        {
+            if (!Directory.Exists(folder))
+            {
+                Status = $"No existe la carpeta {folder}";
+                continue;
+            }
+            try
+            {
+                var r = LibraryScanner.Scan(library, folder, reader, new SyncProgress(p => Status = $"escaneando {p.Seen}/{p.Total}…"), _cts.Token);
+                files += r.Files;
+                added += r.Added;
+                updated += r.Updated;
+                missing += r.Missing;
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                Status = $"error al escanear {folder}: {ex.Message}";
+                return;
+            }
+        }
+        Status = added + updated + missing == 0 ? "al día" :
+            $"{added} nuevas · {updated} actualizadas" + (missing > 0 ? $" · {missing} ya no están" : "");
+    });
+
+    public void Stop()
+    {
+        _cts.Cancel();
+        try { _task?.Wait(TimeSpan.FromSeconds(2)); } catch (AggregateException) { }
+    }
+
+    /// <summary>Progress que avisa en el mismo hilo (Progress&lt;T&gt; usaría el pool sin necesidad).</summary>
+    private sealed class SyncProgress(Action<ScanProgress> report) : IProgress<ScanProgress>
+    {
+        public void Report(ScanProgress value) => report(value);
+    }
+}
+
+/// <summary>
+/// Teclado, por si quieres probar sin la mesa, y para lo que la mesa no tiene: buscar, crates y orden.
+/// </summary>
+internal sealed class Keyboard(DjEngine engine)
+{
+    private readonly StringBuilder _text = new();
+
+    /// <summary>Lo que se está escribiendo ("Buscar" o "Crate"), o null si no se escribe nada.</summary>
+    public string? Prompt { get; private set; }
+    public string Text => _text.ToString();
+
+    private TrackLibrary Library => engine.Library;
+
+    /// <summary>Devuelve false para salir.</summary>
+    public bool Handle(ConsoleKeyInfo key)
+    {
+        if (Prompt is not null)
+        {
+            Typing(key);
+            return true;
+        }
+
         switch (key.Key)
         {
             case ConsoleKey.Escape: return false;
-            case ConsoleKey.UpArrow: engine.Library.Move(-1); break;
-            case ConsoleKey.DownArrow: engine.Library.Move(1); break;
-            case ConsoleKey.PageUp: engine.Library.Move(-10); break;
-            case ConsoleKey.PageDown: engine.Library.Move(10); break;
+            case ConsoleKey.UpArrow: Library.Move(-1); break;
+            case ConsoleKey.DownArrow: Library.Move(1); break;
+            case ConsoleKey.PageUp: Library.Move(-10); break;
+            case ConsoleKey.PageDown: Library.Move(10); break;
+            case ConsoleKey.Home: Library.Move(int.MinValue / 2); break;
+            case ConsoleKey.End: Library.Move(int.MaxValue / 2); break;
             case ConsoleKey.LeftArrow: _ = engine.LoadSelectedAsync("a"); break;
             case ConsoleKey.RightArrow: _ = engine.LoadSelectedAsync("b"); break;
             case ConsoleKey.D1: engine.Handle(ControlEvent.Button("deck.a.play", true)); break;
@@ -184,13 +293,63 @@ internal static class Player
             case ConsoleKey.W: engine.ToggleSync("b"); break;
             case ConsoleKey.K: engine.ToggleKeylock("a"); break;
             case ConsoleKey.L: engine.ToggleKeylock("b"); break;
+            case ConsoleKey.Tab: Library.NextView(); break;
+            case ConsoleKey.S: Library.CycleSort(); break;
+            case ConsoleKey.Delete: Library.RemoveSelectedFromView(); break;
+            case ConsoleKey.C:
+                Begin("Añadir a crate (nombre)", "");
+                break;
+            case ConsoleKey.F3:
+                Begin("Buscar", Library.Query.Text);
+                break;
+            default:
+                if (key.KeyChar == '/') Begin("Buscar", Library.Query.Text);
+                else if (key.KeyChar == '+' && Library.Selected is { } path)
+                {
+                    Library.Enqueue(path);
+                }
+                else if (key.KeyChar == '<' && Library.Selected is { } up) Library.MoveInQueue(up, -1);
+                else if (key.KeyChar == '>' && Library.Selected is { } down) Library.MoveInQueue(down, 1);
+                break;
         }
         return true;
+    }
+
+    private void Begin(string prompt, string initial)
+    {
+        Prompt = prompt;
+        _text.Clear().Append(initial);
+    }
+
+    private void Typing(ConsoleKeyInfo key)
+    {
+        var search = Prompt == "Buscar";
+        switch (key.Key)
+        {
+            case ConsoleKey.Enter:
+                if (!search && Library.Selected is { } path && _text.Length > 0) Library.AddToCrate(_text.ToString(), path);
+                Prompt = null;
+                return;
+            case ConsoleKey.Escape:
+                if (search) Library.Search(null);
+                Prompt = null;
+                return;
+            case ConsoleKey.Backspace:
+                if (_text.Length > 0) _text.Length--;
+                break;
+            case ConsoleKey.UpArrow: Library.Move(-1); return;
+            case ConsoleKey.DownArrow: Library.Move(1); return;
+            default:
+                if (!char.IsControl(key.KeyChar)) _text.Append(key.KeyChar);
+                break;
+        }
+        if (search) Library.Search(_text.ToString()); // búsqueda al vuelo mientras escribes
     }
 }
 
 [SupportedOSPlatform("windows")]
-internal sealed class Screen(DjEngine engine, WasapiAudioOutput output, WinMmMidiTransport midi, ControllerMapping mapping, string folder)
+internal sealed class Screen(DjEngine engine, WasapiAudioOutput output, WinMmMidiTransport midi, ControllerMapping mapping,
+    LibraryScan scan, Keyboard keyboard, SqliteTrackStore? store)
 {
     private int _lastHeight;
 
@@ -201,24 +360,27 @@ internal sealed class Screen(DjEngine engine, WasapiAudioOutput output, WinMmMid
         void Add(string text, ConsoleColor color = ConsoleColor.Gray) => lines.Add((text, color));
 
         var mesa = midi.ConnectedDeviceName is { } name ? $"conectada ({name})" : $"buscando… {midi.LastError}";
-        Add($"DjApp · fase 4 (BPM, sync, keylock)", ConsoleColor.White);
+        Add($"DjApp · fase 5 (biblioteca)", ConsoleColor.White);
         Add($"Mesa: {mesa}", midi.ConnectedDeviceName is null ? ConsoleColor.Yellow : ConsoleColor.DarkGreen);
         Add($"Audio: {output.DeviceName} · {output.Channels} canales · {output.SampleRate} Hz" +
             (output.Channels == 4 ? " · auriculares activos" : " · sin salida de auriculares"), ConsoleColor.DarkGray);
         Add($"Mapeo: {mapping.Name}", ConsoleColor.DarkGray);
         Add("");
 
-        foreach (var deck in new[] { engine.Mixer.DeckA, engine.Mixer.DeckB })
+        foreach (var (id, deck) in new[] { ("a", engine.Mixer.DeckA), ("b", engine.Mixer.DeckB) })
         {
             var s = deck.Status();
+            var info = deck.Track is { } t ? engine.Library.Find(t.Path) : null;
+            var title = info is null ? s.Title : info.Artist is null ? info.Title : $"{info.Title} — {info.Artist}";
             var state = s.IsLoading ? "cargando" : s.IsPlaying ? "▶ sonando" : s.Title is null ? "vacío" : "■ parado";
-            Add($"Deck {s.Name}  {state,-10} {s.Title ?? "—"}", s.IsPlaying ? ConsoleColor.Green : ConsoleColor.White);
+            Add($"Deck {s.Name}  {state,-10} {title ?? "—"}", s.IsPlaying ? ConsoleColor.Green : ConsoleColor.White);
             var flags = (s.Pfl ? " [AURIS]" : "") + (s.IsScratchMode ? " [SCRATCH]" : "");
             Add($"  {Time(s.Position)} / {Time(s.Duration)}  ·  pitch {s.PitchPercent:+0.0;-0.0;0.0} %  ·  vol {Mixer.KnobToLinear(s.Volume):P0}  ·  cue {Time(s.CuePoint)}{flags}");
             var bpm = s.IsAnalyzing ? "BPM calculando…" : s.EffectiveBpm is { } eff ? $"BPM {eff:0.0} (pista {s.Bpm:0.00})" : s.Title is null ? "BPM —" : "BPM sin detectar";
+            var key = engine.KeyOf(id) is { } k ? $"  ·  tono {k.Camelot} ({k.Name})" : "";
             var tempo = (s.IsSynced ? " [SYNC]" : "") + (s.Keylock ? " [KEYLOCK]" : "") +
                         (s.PitchHeld ? " [pitch retenido: mueve el fader hasta su sitio]" : "");
-            Add($"  {bpm}  {Beats(s.Beat)}{tempo}", s.IsSynced ? ConsoleColor.Cyan : ConsoleColor.Gray);
+            Add($"  {bpm}{key}  {Beats(s.Beat)}{tempo}", s.IsSynced ? ConsoleColor.Cyan : ConsoleColor.Gray);
             Add($"  {Bar(s.Duration.TotalSeconds > 0 ? s.Position.TotalSeconds / s.Duration.TotalSeconds : 0, Math.Min(60, width - 4))}", ConsoleColor.DarkCyan);
             Add("");
         }
@@ -230,27 +392,20 @@ internal sealed class Screen(DjEngine engine, WasapiAudioOutput output, WinMmMid
         Add($"Crossfader  A {fader} B    Master {Mixer.KnobToLinear(engine.Mixer.MasterGain):P0}");
         Add("");
 
-        var lib = engine.Library;
-        Add($"Biblioteca · {lib.Items.Count} pistas · {folder}", ConsoleColor.White);
-        if (lib.Items.Count == 0)
+        DrawLibrary(Add, width);
+
+        Add("");
+        if (keyboard.Prompt is { } prompt)
         {
-            Add("  No hay audio en esa carpeta. Arranca con --music \"ruta\".", ConsoleColor.Yellow);
+            Add($"{prompt}: {keyboard.Text}▌   (Enter = aceptar · Esc = " + (prompt == "Buscar" ? "quitar la búsqueda)" : "cancelar)"), ConsoleColor.White);
         }
         else
         {
-            const int visible = 9;
-            var sel = lib.SelectedIndex;
-            var start = Math.Clamp(sel - visible / 2, 0, Math.Max(0, lib.Items.Count - visible));
-            for (var i = start; i < Math.Min(lib.Items.Count, start + visible); i++)
-            {
-                var title = TrackLibrary.TitleOf(lib.Items[i]);
-                Add(i == sel ? $" ▸ {title}" : $"   {title}", i == sel ? ConsoleColor.Cyan : ConsoleColor.Gray);
-            }
+            Add(engine.Library.LastError ?? engine.Notice ?? "Gira el encoder para elegir y pulsa LOAD en el deck.", ConsoleColor.Yellow);
         }
-        Add("");
-        Add(engine.Notice ?? "Gira el encoder para elegir y pulsa LOAD en el deck.", ConsoleColor.Yellow);
-        Add("Teclado: ↑↓ elegir · ← cargar en A · → cargar en B · 1/2 play · Q/W sync A/B · K/L keylock A/B · Esc salir", ConsoleColor.DarkGray);
-        Add("Mesa: SYNC sincroniza · SYNC + jog mueve la rejilla · pads: 1 keylock, 2 BPM÷2, 3 BPM×2, 4 beat aquí", ConsoleColor.DarkGray);
+        Add("Teclado: ↑↓ elegir · ←/→ cargar en A/B · 1/2 play · Q/W sync · K/L keylock · Esc salir", ConsoleColor.DarkGray);
+        Add("         / buscar · Tab vista · S orden · + a siguientes · < > mover en la cola · C a un crate · Supr quitar", ConsoleColor.DarkGray);
+        Add("Mesa: encoder elige · encoder pulsado cambia de vista · LOAD con el deck sonando = a siguientes", ConsoleColor.DarkGray);
 
         Console.SetCursorPosition(0, 0);
         foreach (var (text, color) in lines)
@@ -263,6 +418,60 @@ internal sealed class Screen(DjEngine engine, WasapiAudioOutput output, WinMmMid
         _lastHeight = lines.Count;
         Console.ResetColor();
     }
+
+    private void DrawLibrary(Action<string, ConsoleColor> add, int width)
+    {
+        var lib = engine.Library;
+        var view = lib.View;
+        var tracks = lib.Tracks;
+        var query = lib.Query;
+
+        var header = $"{view.Label} · {tracks.Count}" + (tracks.Count != lib.TotalCount && view.Kind == LibraryViewKind.All ? $" de {lib.TotalCount}" : "") + " pistas";
+        if (!query.IsEmpty) header += $" · buscando «{query.Text}»";
+        if (view.Kind is LibraryViewKind.All or LibraryViewKind.Crate) header += $" · orden: {TrackLibrary.SortLabel(lib.Sort)}";
+        if (view.Kind == LibraryViewKind.Suggested && lib.Reference is { } r)
+        {
+            header += $" · para {(r.Bpm is { } b ? $"{b:0.0} BPM" : "?")} {r.Key?.Camelot}";
+        }
+        if (view.Kind == LibraryViewKind.All && lib.Queue.Count > 0) header += $" · {lib.Queue.Count} en siguientes";
+        var status = scan.Status + (store is null ? " · sin guardar (--db no)" : "");
+        add(header + (status.Length > 0 ? $" · {status}" : ""), ConsoleColor.White);
+
+        var tabs = string.Join("  ", lib.Views.Select(v => v == view ? $"[{v.Label}]" : v.Label));
+        add($"  {tabs}", ConsoleColor.DarkGray);
+
+        if (tracks.Count == 0)
+        {
+            add(view.Kind switch
+            {
+                LibraryViewKind.Queue => "  Vacía. Pulsa + (o LOAD con el deck sonando) para añadir pistas.",
+                LibraryViewKind.Suggested => "  Nada que sugerir: carga una pista con BPM en un deck.",
+                _ when !query.IsEmpty => "  Nada coincide con la búsqueda.",
+                _ when lib.TotalCount == 0 => scan.Running ? "  Escaneando tu música…" : "  No hay audio en esa carpeta. Arranca con --music \"ruta\".",
+                _ => "  Vacío."
+            }, ConsoleColor.Yellow);
+            return;
+        }
+
+        // Columnas: título — artista | BPM | tono | género | duración
+        const int fixedCols = 3 + 7 + 5 + 14 + 6;
+        var textWidth = Math.Max(20, width - 1 - fixedCols);
+        const int visible = 11;
+        var sel = lib.SelectedIndex;
+        var start = Math.Clamp(sel - visible / 2, 0, Math.Max(0, tracks.Count - visible));
+        for (var i = start; i < Math.Min(tracks.Count, start + visible); i++)
+        {
+            var t = tracks[i];
+            var name = t.Artist is null ? t.Title : $"{t.Title} — {t.Artist}";
+            var row = $"{(i == sel ? " ▸ " : "   ")}{Fit(name, textWidth)}{(t.Bpm is { } bpm ? $"{bpm,6:0.0} " : "     — ")}" +
+                      $"{t.Key?.Camelot ?? "—",4} {Fit(t.Genre ?? "", 13)} {(t.Duration > TimeSpan.Zero ? Time(t.Duration) : "—"),5}";
+            var played = lib.WasPlayed(t.Path);
+            add(row, i == sel ? ConsoleColor.Cyan : played ? ConsoleColor.DarkGray : ConsoleColor.Gray);
+        }
+    }
+
+    private static string Fit(string text, int width) =>
+        text.Length > width ? text[..(width - 1)] + "…" : text.PadRight(width);
 
     private static int SafeWidth()
     {
